@@ -23,6 +23,7 @@ sys.path.insert(0, WORK)
 CONFIG_DIR = tempfile.mkdtemp(prefix='okww-keymap-desktop-')
 _OLD_CONFIG_DIR = os.environ.get('OKWW_CONFIG_DIR')
 os.environ['OKWW_CONFIG_DIR'] = CONFIG_DIR
+os.environ['OKWW_KEYMAP_NO_SHARED'] = '1'
 
 from ok.device.DeviceManager import DeviceManager  # noqa: E402
 from ok.device.interaction import PynputInteraction  # noqa: E402
@@ -90,6 +91,7 @@ class DesktopInteractionTest(unittest.TestCase):
             os.remove(path)
         keymap._cache['mtime'] = None
         keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
 
         admin = patch('ok.device.interaction_methods.pynput.is_admin', return_value=True)
         self.addCleanup(admin.stop)
@@ -136,6 +138,13 @@ class DesktopInteractionTest(unittest.TestCase):
         self.assertEqual(touch.task.sent_keys, ['`'], '不能再发 esc 给 PC 语义')
         # ` 默认映射到左上角菜单/返回; 没有校准也能点。
         self.assertEqual(self.capture.abs_calls, [(97, 70)])
+
+    def test_offset_moves_the_mapped_click(self):
+        # 校准点整体偏左时调水平偏移, 桌面端点击也必须跟着挪。
+        keymap.save({'e': (0.5, 0.5)}, (0.05, 0.0))
+        self.assertTrue(self.interaction.send_key('e', down_time=0.01))
+        # 归一化帧 2160x1080: x=(0.5+0.05)*2160=1188, y=0.5*1080=540
+        self.assertEqual(self.capture.abs_calls, [(1188, 540)])
 
     def test_it_brings_the_window_forward_before_clicking(self):
         self.window.foreground = False

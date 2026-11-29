@@ -90,6 +90,21 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
     # 无界发送队列，任一客户端慢一点画面就会越积越滞后。共用之后只有一份画面。
     _instances = weakref.WeakSet()
 
+    @property
+    def exit_event(self):
+        """框架的退出事件; 没有就用自己兜底的 Event。
+
+        预览窗口创建通道时没传 exit_event, 任务后来接手这条通道(复用同一条
+        socket)时直接调 get_frame(), 基类的 ``self.exit_event.is_set()`` 就炸成
+        AttributeError, 启动流程反复报 "waiting for game to start error"。
+        """
+        event = getattr(self, '_exit_event', None)
+        return self._own_exit_event if event is None else event
+
+    @exit_event.setter
+    def exit_event(self, value):
+        self._exit_event = value
+
     @classmethod
     def active_for_port(cls, port):
         """找一条已经连上、正在收同一端口画面的通道；没有返回 None。"""
@@ -111,8 +126,8 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
         self.adopted_by_task = False
         self.port = int(port)
         self.target_height = target_height
-        self.exit_event = exit_event
         self._own_exit_event = threading.Event()
+        self.exit_event = exit_event
         self._socket = None
         self._send_lock = threading.Lock()
         self._frame_lock = threading.Lock()
@@ -438,6 +453,27 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
         nx = min(1.0, max(0.0, px / width))
         ny = min(1.0, max(0.0, py / height))
         return nx, ny
+
+    def normalize_ratio(self, x, y):
+        """校准画面里的比例 (0..1) -> 手机整幅画面的比例 (0..1)。
+
+        校准窗口上点出来的比例是**裁剪+归一化之后**的画面坐标; 但协议要的是
+        手机整幅屏幕的比例。以前 send_key 直接把前者当后者发给手机, 少了
+        ``picture_rect`` 的还原, 触点就整体偏了(水平方向尤其明显)。
+
+        与 :meth:`normalize_point` 的区别: 那个收帧像素坐标, 这个收比例。
+        """
+        width, height = self._raw_size
+        if width <= 0 or height <= 0:
+            return None
+        rect = self.picture_rect
+        if rect is None:
+            return (min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y))))
+        rx, ry, rw, rh = rect
+        # 归一化帧宽 = rw * scale, 所以 x * rw 正好还原成画面区里的像素偏移。
+        px = rx + float(x) * rw
+        py = ry + float(y) * rh
+        return (min(1.0, max(0.0, px / width)), min(1.0, max(0.0, py / height)))
 
     def send_touch(self, action, x, y):
         """把一次触控发给手机(x, y 是 0..1 的屏幕比例)。"""

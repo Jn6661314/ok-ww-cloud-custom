@@ -39,10 +39,28 @@ class PhoneMirrorInteraction(BaseInteraction):
     # 指针
     # ------------------------------------------------------------------
 
+    def _frame_size(self):
+        """当前归一化帧的 (宽, 高); 取不到就用 picture_rect 估。"""
+        getter = getattr(self.capture, 'get_frame', None)
+        frame = getter() if callable(getter) else None
+        if frame is not None:
+            height, width = frame.shape[:2]
+            if width > 0 and height > 0:
+                return width, height
+        picture = getattr(self.capture, 'picture_size', None)
+        size = picture() if callable(picture) else None
+        return size if size and size[0] > 0 and size[1] > 0 else None
+
     def _point(self, x, y):
+        """画面帧坐标 -> 手机屏幕比例, 并把用户调的整体偏移算进去。"""
         normalize = getattr(self.capture, 'normalize_point', None)
         if normalize is None:
             return None
+        size = self._frame_size()
+        ox, oy = keymap.load_offset()
+        if size is not None:
+            x += ox * size[0]
+            y += oy * size[1]
         try:
             point = normalize(x, y)
         except Exception as e:
@@ -106,6 +124,14 @@ class PhoneMirrorInteraction(BaseInteraction):
         """
         point = keymap.lookup(key)
         if point is not None:
+            # 校准画面比例 -> 手机整屏比例。以前少了这一步, 键位触点整体偏移;
+            # 裁剪框偏得越多, 水平方向偏得越明显(v1.8.32 修)。
+            point = keymap.apply_offset(point)
+            to_ratio = getattr(self.capture, 'normalize_ratio', None)
+            if callable(to_ratio):
+                normalized = to_ratio(point[0], point[1])
+                if normalized is not None:
+                    point = normalized
             # 用和点击一样的手法: 按下 -> 停一下 -> 抬起, 太短会被游戏吞掉。
             self.capture.send_touch(TOUCH_DOWN, *point)
             time.sleep(max(down_time, 0.02))

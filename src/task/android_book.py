@@ -40,6 +40,12 @@ gray_book_weekly 0.767 @ (42,426)、gray_book_all_monsters 0.822 @ (39,695),
 import cv2
 import numpy as np
 
+from ok import Logger
+
+# 弱匹配分支会打日志; 以前漏了定义 logger, 一命中就 NameError, 整条每日任务
+# 直接中断(日志: Daily Task exception stopped -> find_book_tab -> logger.info)。
+logger = Logger.get_logger(__name__)
+
 # 左侧类别图标列的横向范围(相对屏宽)。实测安卓左列图标中心 x≈76/1920≈0.04,
 # 取 1.5%~7.5% 既能框住整列, 又不会把右侧列表面板(x≈210 起)的文字框进来。
 COLUMN_X_FROM = 0.015

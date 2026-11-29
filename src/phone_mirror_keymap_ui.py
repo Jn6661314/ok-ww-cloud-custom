@@ -13,6 +13,7 @@ import cv2
 
 from ok import Logger
 
+from src import phone_mirror_frames as frames
 from src import phone_mirror_keymap as keymap
 from src.phone_mirror_pairing import _to_pixmap
 
@@ -24,35 +25,26 @@ DISPLAY_WIDTH = 900
 # 画面显示的最大高度: 手机竖屏时按宽度缩放会撑到两千像素, 屏幕放不下。
 MAX_DISPLAY_HEIGHT = 660
 
+# 连续这么多次取不到帧就重开自己的画面通道(500ms 一次 ≈ 5 秒)。桌面端窗口
+# 可能关掉再开, 内核也可能重连, 不能一次没帧就一直黑着。
+RECONNECT_AFTER_MISSES = 10
+
 
 def _attach_capture(engine):
-    """连上投屏内核的画面端口, 返回一个能取帧的 capture; 连不上返回 None。"""
-    if engine is None:
-        return None
-    if engine.port is None:
-        # 内核还没跑起来: 拉起来并稍等一会儿。只等 3 秒 —— 这个函数是在界面
-        # 定时器里调的, 等太久整个窗口就卡住了; 没就绪下次再试。
-        if not engine.start():
-            return None
-        if not engine.wait_ready(timeout=3):
-            return None
-    try:
-        from ok.device.capture_methods.phone_mirror_socket import PhoneMirrorSocketCaptureMethod
-        capture = PhoneMirrorSocketCaptureMethod(engine.port)
-        if not capture.start():
-            capture.close()
-            return None
-        return capture
-    except Exception as e:
-        logger.error(f'手机投屏: 校准窗口连不上画面端口({e})')
-        return None
+    """返回 ``(capture, owned)``; owned=True 表示这条通道是本窗口开的。
+
+    内置引擎走内核 socket, 桌面端走 NectarLink 投屏窗口抓屏 —— 统一交给
+    phone_mirror_frames, 校准窗口不再假设"画面一定来自内核端口"。
+    """
+    return frames.acquire(engine)
 
 
 def _build_dialog_class():
     """把窗口代码放在函数里, 没装 Qt 的环境也能 import 这个模块。"""
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget,
-                                   QListWidgetItem, QPushButton, QVBoxLayout)
+    from PySide6.QtWidgets import (QDialog, QDoubleSpinBox, QHBoxLayout, QLabel,
+                                   QListWidget, QListWidgetItem, QPushButton,
+                                   QVBoxLayout)
 
     class ClickLabel(QLabel):
         """点一下就能读到相对坐标的画面标签。"""
@@ -77,9 +69,12 @@ def _build_dialog_class():
             super().__init__(parent)
             self.engine = engine
             self.capture = None
+            self._owns_capture = False
+            self._misses = 0
             # 只装用户校准过的键: 拿 keymap.load() 会把默认的 esc/escape 带进来,
             # 存盘时它们会把用户刚点的 ` 覆盖掉(见 keymap.save 里的注释)。
             self.mapping = keymap.load_user()
+            self.offset_x, self.offset_y = keymap.load_offset()
             self.setWindowTitle('手机投屏 · 校准键位')
             self.setMinimumWidth(DISPLAY_WIDTH + 300)
 
@@ -91,6 +86,26 @@ def _build_dialog_class():
 
             self.hint = QLabel('先选左边的键, 再在右边画面上点它对应的按钮。')
             self.hint.setWordWrap(True)
+
+            # 整体偏移: 校准点整体偏左/偏右时在这里微调, 对所有键和点击生效。
+            # 改一下就自动落盘, 关窗/重开都不会丢。
+            self.offset_x_spin = QDoubleSpinBox()
+            self.offset_x_spin.setRange(-keymap.OFFSET_LIMIT, keymap.OFFSET_LIMIT)
+            self.offset_x_spin.setDecimals(3)
+            self.offset_x_spin.setSingleStep(0.005)
+            self.offset_x_spin.setValue(self.offset_x)
+            self.offset_y_spin = QDoubleSpinBox()
+            self.offset_y_spin.setRange(-keymap.OFFSET_LIMIT, keymap.OFFSET_LIMIT)
+            self.offset_y_spin.setDecimals(3)
+            self.offset_y_spin.setSingleStep(0.005)
+            self.offset_y_spin.setValue(self.offset_y)
+            self.offset_x_spin.valueChanged.connect(self._on_offset_changed)
+            self.offset_y_spin.valueChanged.connect(self._on_offset_changed)
+            offset_row = QHBoxLayout()
+            offset_row.addWidget(QLabel('水平偏移'))
+            offset_row.addWidget(self.offset_x_spin)
+            offset_row.addWidget(QLabel('垂直偏移'))
+            offset_row.addWidget(self.offset_y_spin)
 
             # 必须在 hint 建好之后再连: 填充列表会触发 currentRowChanged,
             # 那一下就去读 self.hint 了。
@@ -108,6 +123,7 @@ def _build_dialog_class():
             right = QVBoxLayout()
             right.addWidget(self.image)
             right.addWidget(self.hint)
+            right.addLayout(offset_row)
             right.addLayout(buttons)
             layout = QHBoxLayout(self)
             layout.addWidget(self.list)
@@ -151,6 +167,21 @@ def _build_dialog_class():
             label = dict(keymap.CALIBRATION_KEYS).get(key, key)
             self.hint.setText(f'请点画面上的「{label}」按钮。点完会自动跳到下一个键。')
 
+        def _autosave(self, message=None):
+            """点一个键/调一次偏移就落盘, 不再依赖用户记得点「保存」。"""
+            ok = keymap.save(self.mapping, (self.offset_x, self.offset_y))
+            if ok:
+                self.save_button.setText('已自动保存')
+                if message:
+                    self.hint.setText(message)
+            return ok
+
+        def _on_offset_changed(self, value=None):
+            self.offset_x = self.offset_x_spin.value()
+            self.offset_y = self.offset_y_spin.value()
+            self._autosave(f'整体偏移: 水平 {self.offset_x:+.3f}, 垂直 {self.offset_y:+.3f} '
+                           '(触点实际落点会在画面十字标记处)')
+
         def _on_pick(self, x_ratio, y_ratio):
             key = self._current_key()
             if key is None:
@@ -158,6 +189,7 @@ def _build_dialog_class():
                 return
             self.mapping[keymap.normalize_key(key)] = (x_ratio, y_ratio)
             logger.info(f'手机投屏: 键位 {key} -> {x_ratio:.3f}, {y_ratio:.3f}')
+            self._autosave()
             row = self.list.currentRow()
             self._fill_list(keep_row=row)
             # 自动跳到下一个还没设置的键, 都设置完了就停着。
@@ -172,17 +204,31 @@ def _build_dialog_class():
 
         def _refresh_frame(self):
             if self.capture is None:
-                self.capture = _attach_capture(self.engine)
+                self.capture, self._owns_capture = _attach_capture(self.engine)
+                self._misses = 0
                 if self.capture is None:
-                    self.hint.setText('拿不到投屏画面: 先在「手机投屏」里点「启动投屏内核」, '
-                                      '并在手机上点「允许」。')
+                    self.hint.setText(frames.status_hint())
                     return
             frame = self.capture.do_get_frame()
             if frame is None:
+                self._misses += 1
+                if self._owns_capture and self._misses >= RECONNECT_AFTER_MISSES:
+                    frames.release(self.capture, True)
+                    self.capture = None
+                    self._misses = 0
+                    self.hint.setText('投屏画面断了, 正在重新连接…')
                 return
+            self._misses = 0
             height, width = frame.shape[:2]
             if width <= 0 or height <= 0:
                 return
+            # 画面上的十字是"画面正中 + 整体偏移"的参考点: 调偏移时能看到
+            # 触点落点往哪边挪。必须画在副本上 —— do_get_frame 可能返回任务
+            # 正在用的缓存帧, 直接画会污染对方识图。
+            frame = frame.copy()
+            cx = int(round((0.5 + self.offset_x) * (width - 1)))
+            cy = int(round((0.5 + self.offset_y) * (height - 1)))
+            cv2.drawMarker(frame, (cx, cy), (0, 0, 255), cv2.MARKER_CROSS, 24, 2)
             # 竖屏时只按宽度缩放会把窗口撑到两千像素高(屏幕放不下), 所以宽高
             # 都要卡: 取更小的那个缩放比。
             scale = min(DISPLAY_WIDTH / width, MAX_DISPLAY_HEIGHT / height)
@@ -195,18 +241,19 @@ def _build_dialog_class():
             self.setMinimumWidth(target[0] + 300)
 
         def _save(self):
-            if keymap.save(self.mapping):
+            if keymap.save(self.mapping, (self.offset_x, self.offset_y)):
                 self.save_button.setText('已保存')
                 self.save_button.setEnabled(False)
-                self.hint.setText(f'已保存到 {keymap.keymap_path()}')
+                self.hint.setText(f'已保存到 {keymap.keymap_path()} (偏移也会同步)')
             else:
                 self.hint.setText('保存失败(见日志)')
 
         def closeEvent(self, event):
             self.timer.stop()
-            if self.capture is not None:
-                self.capture.close()
-                self.capture = None
+            # 关窗也兜一次底: 哪怕没点「保存」, 刚才点的键和偏移都还在。
+            keymap.save(self.mapping, (self.offset_x, self.offset_y))
+            frames.release(self.capture, self._owns_capture)
+            self.capture = None
             super().closeEvent(event)
 
     return CalibrationDialog

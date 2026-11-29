@@ -315,6 +315,26 @@ class TestCharacterCodeTab(unittest.TestCase):
         finally:
             tab.deleteLater()
 
+    def test_archive_download_failure_without_local_snapshot_is_explained(self):
+        """上游工坊已下线：离线快照缺 zip 时不要弹裸 WinError 10054。"""
+        tab = CharacterCodeTab()
+        try:
+            with (
+                patch("src.gui.CharacterCodeTab.urlopen",
+                      side_effect=OSError("[WinError 10054] 远程主机强迫关闭了一个现有的连接")),
+                patch("src.gui.CharacterCodeTab.show_info_bar") as info,
+            ):
+                tab._import_workshop_code({
+                    "filename": "not-in-snapshot.zip",
+                    "rawUrl": "https://raw.githubusercontent.com/example/not-in-snapshot.zip",
+                }, tab)
+
+            message = info.call_args.args[1]
+            self.assertNotIn("10054", message)
+            self.assertTrue("更新到最新版" in message or "latest version" in message, message)
+        finally:
+            tab.deleteLater()
+
     def test_team_dialogs_use_qt_kit_widgets(self):
         parent = CharacterCodeTab()
         try:

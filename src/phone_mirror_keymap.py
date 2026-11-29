@@ -14,7 +14,11 @@ MuMu 上脚本发 `send_key('e')` 是能生效的, 靠的不是 ok-ww: 是**模�
 (和投屏触控协议一致)。
 
 表存在 ``configs/phone_mirror_keymap.json``, 由「校准键位」窗口点出来, 也可以
-自己改(格式 ``{"e": [0.80, 0.65]}``)。
+自己改(格式 ``{"e": [0.80, 0.65]}``)。同一份还会写一份到用户目录
+(``%APPDATA%/ok-ww-custom/``), 这样换版本目录/换快捷方式后键位不会"又没了"。
+
+表里还有一个保留键 ``_offset``: 校准点在小范围内整体偏左/偏右时, 用校准窗口的
+「水平偏移/垂直偏移」微调(比例单位), 对所有键和点击同时生效。
 
 ``f``(交互) 和 ``f_break``(斩杀/谐振破坏) 是手游里两个**不同**的按钮: 前者捡东西,
 后者是战斗中的谐振破坏提示。PC 上两者都按 F, 投屏下必须分开校准, 否则斩杀会
@@ -33,6 +37,12 @@ logger = Logger.get_logger(__name__)
 # 键位表的文件名(不是配置菜单名, 所以不能叫 *_CONFIG_NAME —— 那个后缀在
 # 测试里代表"必须是已注册的 ConfigOption 名字")。
 KEYMAP_FILE_NAME = 'phone_mirror_keymap'
+
+# 保留键: 整体触点偏移(比例单位, 可正可负)。不是按键名, 不会被 lookup 命中。
+OFFSET_KEY = '_offset'
+
+# 偏移上限: 超过 25% 基本说明校准点错了, 不该靠偏移硬掰。
+OFFSET_LIMIT = 0.25
 
 # 校准窗口里列出来的键, 顺序就是操作里最常用的顺序。
 # 第一项是「菜单/返回」: 手游里返回和打开菜单是同一个按钮, 所以 ` 和 esc 都指它。
@@ -81,7 +91,7 @@ KEY_ALIASES = {
 }
 
 # 读盘的节流: 按键很频繁, 不能每次都读文件。
-_cache = {'mtime': None, 'map': None}
+_cache = {'mtime': None, 'map': None, 'offset': (0.0, 0.0)}
 
 
 def _config_dir() -> str:
@@ -101,6 +111,21 @@ def keymap_path() -> str:
     return os.path.join(_config_dir(), f'{KEYMAP_FILE_NAME}.json')
 
 
+def shared_path():
+    """跨安装目录共用的那份键位表; 测试/自定义配置目录时返回 None。
+
+    绿色包每次升级都解压到新目录, 而键位表原本只放在各自目录的 configs 下,
+    于是"上次明明保存了, 下次打开又没了"。写一份到用户目录, 新目录第一次
+    启动时从那里接回来；两边都写, 后续哪边改了都能对上。
+    """
+    if os.environ.get('OKWW_CONFIG_DIR') or os.environ.get('OKWW_KEYMAP_NO_SHARED'):
+        # 测试把配置目录指到临时目录(或显式禁用了共享份),
+        # 绝不能顺手读写真实用户目录里的那份。
+        return None
+    base = os.environ.get('APPDATA') or os.path.expanduser('~')
+    return os.path.join(base, 'ok-ww-custom', f'{KEYMAP_FILE_NAME}.json')
+
+
 def normalize_key(key) -> str:
     """把按键名规整成表里用的写法。"""
     text = str(key).strip().lower()
@@ -118,28 +143,63 @@ def _coerce(point):
     return (x, y)
 
 
-def _read_file():
-    path = keymap_path()
+def _coerce_offset(raw):
+    """把 ``_offset`` 压成 (x, y); 非法写成 0, 超范围截断。"""
     try:
-        mtime = os.path.getmtime(path)
-    except OSError:
-        return None, {}
-    if _cache['mtime'] == mtime and _cache['map'] is not None:
-        return mtime, _cache['map']
+        x, y = float(raw.get('x', 0)), float(raw.get('y', 0))
+    except (AttributeError, TypeError, ValueError):
+        return (0.0, 0.0)
+    limit = OFFSET_LIMIT
+    return (min(limit, max(-limit, x)), min(limit, max(-limit, y)))
+
+
+def _parse_file(path):
+    """读一份键位表, 返回 (mapping, offset); 文件坏了返回空表。"""
     try:
         with open(path, 'r', encoding='utf-8') as f:
             raw = json.load(f)
     except Exception as e:
         logger.warning(f'手机投屏: 读键位映射失败({e})')
-        return mtime, {}
-    mapping = {}
+        return {}, (0.0, 0.0)
+    mapping, offset = {}, (0.0, 0.0)
     if isinstance(raw, dict):
         for key, point in raw.items():
+            if str(key).lower() == OFFSET_KEY:
+                offset = _coerce_offset(point)
+                continue
             coerced = _coerce(point)
             if coerced is not None:
                 mapping[normalize_key(key)] = coerced
+    return mapping, offset
+
+
+def _read_file():
+    """读盘(带 mtime 节流)。
+
+    本地 configs 里没有时回退到用户目录那份 —— 换版本目录后首次启动就能
+    接回上次的键位, 不会"保存过又没了"。
+    """
+    path = keymap_path()
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        shared = shared_path()
+        if shared and shared != path and os.path.isfile(shared):
+            mapping, offset = _parse_file(shared)
+            _cache['offset'] = offset
+            return None, mapping
+        # 文件被删掉(测试/用户清理)时不能留着上一次的映射/偏移, 否则后续
+        # 点击会莫名整体挪一下, 或者用上已经清掉的键位。
+        _cache['mtime'] = None
+        _cache['map'] = {}
+        _cache['offset'] = (0.0, 0.0)
+        return None, {}
+    if _cache['mtime'] == mtime and _cache['map'] is not None:
+        return mtime, _cache['map']
+    mapping, offset = _parse_file(path)
     _cache['mtime'] = mtime
     _cache['map'] = mapping
+    _cache['offset'] = offset
     return mtime, mapping
 
 
@@ -162,14 +222,38 @@ def load_user() -> dict:
 
 
 def lookup(key):
-    """按键对应的屏幕比例坐标; 没映射过就返回 None。"""
+    """按键对应的原始校准点(校准画面里的比例); 没映射过就返回 None。
+
+    注意这里**不含**整体偏移, 也不做"裁剪帧 -> 手机整屏"的换算 —— 那是输入
+    层的事(见 phone_mirror.py / phone_mirror_desktop.py)。
+    """
     if key is None:
         return None
     return load().get(normalize_key(key))
 
 
-def save(mapping: dict) -> bool:
-    """把校准结果写盘(只写用户校准的那部分, 默认值不落盘)。"""
+def load_offset():
+    """整体触点偏移 (x, y), 比例单位; 没设过就是 (0, 0)。"""
+    _read_file()
+    return tuple(_cache.get('offset') or (0.0, 0.0))
+
+
+def apply_offset(point):
+    """给一个校准点套上整体偏移, 并限制在画面内。"""
+    if point is None:
+        return None
+    ox, oy = load_offset()
+    x = min(1.0, max(0.0, float(point[0]) + ox))
+    y = min(1.0, max(0.0, float(point[1]) + oy))
+    return (x, y)
+
+
+def save(mapping: dict, offset=None) -> bool:
+    """把校准结果写盘(只写用户校准的那部分, 默认值不落盘)。
+
+    ``offset`` 传 None 表示沿用磁盘上已有的偏移; 传 (x, y) 则一起更新。
+    本地 configs 与用户目录各写一份, 换版本目录后仍能读回。
+    """
     clean = {}
     for key, point in (mapping or {}).items():
         coerced = _coerce(point)
@@ -183,17 +267,28 @@ def save(mapping: dict) -> bool:
             clean.setdefault(name, value)
         else:
             clean[name] = value
-    path = keymap_path()
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump(clean, f, ensure_ascii=False, indent=4)
-    except Exception as e:
-        logger.error(f'手机投屏: 保存键位映射失败({e})')
+    ox, oy = _coerce_offset({'x': offset[0], 'y': offset[1]}) if offset is not None else load_offset()
+    clean[OFFSET_KEY] = {'x': round(ox, 4), 'y': round(oy, 4)}
+    paths = [keymap_path()]
+    shared = shared_path()
+    if shared and shared != paths[0]:
+        paths.append(shared)
+    written = 0
+    for path in paths:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(clean, f, ensure_ascii=False, indent=4)
+            written += 1
+        except Exception as e:
+            logger.error(f'手机投屏: 保存键位映射失败({path}, {e})')
+    if not written:
         return False
     _cache['mtime'] = None
     _cache['map'] = None
-    logger.info(f'手机投屏: 键位映射已保存 -> {path} ({len(clean)} 个键)')
+    _cache['offset'] = (ox, oy)
+    logger.info(f'手机投屏: 键位映射已保存 -> {paths[0]} '
+                f'({len(clean) - 1} 个键, 偏移 {ox:+.3f}/{oy:+.3f})')
     return True
 
 

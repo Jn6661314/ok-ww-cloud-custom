@@ -22,6 +22,8 @@ import numpy as np
 WORK = os.environ.get('OKWW_WORK', r"C:/Users/Jn/AppData/Local/ok-ww/data/apps/ok-ww/working")
 os.chdir(WORK)
 sys.path.insert(0, WORK)
+# 点击测试会读键位偏移; 绝不能读到真实用户目录那份。
+os.environ['OKWW_KEYMAP_NO_SHARED'] = '1'
 
 from ok.device.capture_methods.phone_mirror_socket import (  # noqa: E402
     KIND_FRAME, KIND_TOUCH, TOUCH_DOWN, TOUCH_UP, PhoneMirrorSocketCaptureMethod)

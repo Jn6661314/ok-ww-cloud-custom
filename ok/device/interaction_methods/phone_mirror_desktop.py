@@ -56,8 +56,15 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
                 return (width, height)
         return None
 
+    def _ratio_offset(self):
+        ox, oy = keymap.load_offset()
+        return (float(ox), float(oy))
+
     def click_ratio(self, x_ratio, y_ratio, down_time=0.05):
-        """按手机屏幕比例在投屏窗口里点一下。"""
+        """按校准画面的比例在投屏窗口里点一下(含整体偏移)。"""
+        ox, oy = self._ratio_offset()
+        x_ratio = min(1.0, max(0.0, float(x_ratio) + ox))
+        y_ratio = min(1.0, max(0.0, float(y_ratio) + oy))
         size = self._frame_size()
         if size is None:
             logger.warning('桌面投屏: 还没有画面尺寸, 忽略这次按键点击')
@@ -82,6 +89,18 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         logger.debug(f'桌面投屏: 键位点击 比例=({x_ratio:.3f},{y_ratio:.3f}) '
                      f'帧=({frame_x},{frame_y}) 屏幕=({abs_x},{abs_y})')
         return True
+
+    def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.01,
+              move=False, key="left"):
+        """普通点击也要吃整体偏移(键位表以外的识图点击同样会偏)。"""
+        if x != -1 and y != -1:
+            ox, oy = self._ratio_offset()
+            size = self._frame_size()
+            if size is not None:
+                x += ox * size[0]
+                y += oy * size[1]
+        return super().click(x, y, move_back=move_back, name=name,
+                             down_time=down_time, move=move, key=key)
 
     def send_key(self, key, down_time=0.02):
         """命键位表就点屏幕, 没命中才发真实键盘事件。"""

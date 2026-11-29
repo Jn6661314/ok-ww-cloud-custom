@@ -152,7 +152,10 @@ RELATIVE_FILES = [
     'src/phone_mirror_engine.py',
     'src/phone_mirror_pairing.py',
     # 投屏的键位映射(手游只认触点) + 校准窗口 + 画面预览窗口
+    # phone_mirror_frames: 校准窗口的取帧入口, 内置引擎走 socket, 桌面端抓
+    # NectarLink 投屏窗口(以前只连 socket, 桌面端模式下永远看不到画面)
     'src/phone_mirror_keymap.py',
+    'src/phone_mirror_frames.py',
     'src/phone_mirror_keymap_ui.py',
     'src/phone_mirror_preview.py',
     'ok/device/capture_methods/phone_mirror_socket.py',

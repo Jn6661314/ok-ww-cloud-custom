@@ -1,8 +1,9 @@
 """下载/更新工坊离线快照（来自社区公开镜像）。
 
-上游工坊服务器 cfokwwchar.ok-script.com 与 okwwcharcode.ok-script.com 已下线，
-本仓库随附 teams.json 与 teams/*.json 文本索引；代码包 codes/*.zip 体积较大，
-不放在仓库里，用这个脚本从公开镜像拉取：
+上游工坊服务器 cfokwwchar.ok-script.com 与 okwwcharcode.ok-script.com 已下线。
+本仓库随附 teams.json、teams/*.json 索引和 codes/*.zip 代码包（约 3.6MB）：
+只带索引不带 zip 会导致「工坊能看见队伍、点导入却报 WinError 10054」。
+需要刷新社区镜像时再跑这个脚本（会覆盖下面三个目录）：
 
     python tools/download_workshop_cache.py
 

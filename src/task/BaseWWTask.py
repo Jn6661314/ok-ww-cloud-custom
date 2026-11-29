@@ -257,6 +257,26 @@ class BaseWWTask(BaseTask):
         """
         if self.touch.is_touch and str(key).lower() in ('esc', 'escape'):
             key = TOUCH_MENU_BACK_KEY
+        if getattr(self.touch, 'is_phone_mirror', False) is True:
+            # 框架的 validate_key 只认单字符和 VALID_NAMED_KEYS, battle_pass /
+            # f2 / f_break 这类语义键不在其中 —— 以前一到这里就抛
+            # HotkeyConfigException, 整条每日任务中断(日志里 12:56 那次)。
+            # 手机投屏下它们本来就由 interaction 查键位表变成触点, 不该再过
+            # 键盘校验; PC / MuMu 仍走原来的 send_key, 行为不变。
+            # 只匹配校准项里的多字符键: esc/escape 这类别名仍按普通键处理,
+            # 不要把 PC 上的 esc 也绕过去。
+            try:
+                from src import phone_mirror_keymap as keymap
+                semantic_keys = {name for name, _label in keymap.CALIBRATION_KEYS
+                                 if len(name) > 1}
+                semantic = key in semantic_keys
+            except Exception:
+                semantic = False
+            if semantic:
+                self.executor.interaction.send_key(key, down_time=down_time)
+                if after_sleep > 0:
+                    self.sleep(after_sleep)
+                return True
         if self._adb_keymap_available():
             self._adb_real_key(key, down_time=down_time)
         return super().send_key(key, down_time=down_time, interval=interval, after_sleep=after_sleep)

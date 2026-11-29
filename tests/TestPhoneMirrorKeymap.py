@@ -25,6 +25,9 @@ CONFIG_DIR = tempfile.mkdtemp(prefix='okww-keymap-')
 # 否则同一个进程里后面的测试会跟着写到临时目录去。
 _OLD_CONFIG_DIR = os.environ.get('OKWW_CONFIG_DIR')
 os.environ['OKWW_CONFIG_DIR'] = CONFIG_DIR
+# 别让测试碰到用户目录里那份跨安装共享的键位表(模块导入顺序会换掉 CONFIG_DIR,
+# 单靠它挡不住)。
+os.environ['OKWW_KEYMAP_NO_SHARED'] = '1'
 
 from src import phone_mirror_keymap as keymap  # noqa: E402
 from ok.device.interaction_methods.phone_mirror import PhoneMirrorInteraction  # noqa: E402
@@ -81,6 +84,7 @@ class KeymapTest(unittest.TestCase):
             os.remove(path)
         keymap._cache['mtime'] = None
         keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
 
     def tearDown(self):
         path = keymap.keymap_path()
@@ -131,6 +135,7 @@ class KeymapTest(unittest.TestCase):
             f.write('{ 这不是 JSON')
         keymap._cache['mtime'] = None
         keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
         self.assertIsNotNone(keymap.lookup('`'), '文件坏了也要退回默认表')
 
     def test_f2_and_f_break_are_calibrated_independently(self):
@@ -164,6 +169,7 @@ class InteractionTest(unittest.TestCase):
             os.remove(path)
         keymap._cache['mtime'] = None
         keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
         keymap.save({'e': (0.8, 0.65), '1': (0.96, 0.3)})
         self.capture = FakeCapture()
         self.interaction = PhoneMirrorInteraction(self.capture)
@@ -214,6 +220,7 @@ class TouchModeTest(unittest.TestCase):
             os.remove(path)
         keymap._cache['mtime'] = None
         keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
 
     def tearDown(self):
         path = keymap.keymap_path()
@@ -262,6 +269,7 @@ class BreakKeyTest(unittest.TestCase):
             os.remove(path)
         keymap._cache['mtime'] = None
         keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
 
     def tearDown(self):
         path = keymap.keymap_path()
@@ -316,6 +324,7 @@ class BattlePassTouchTest(unittest.TestCase):
             os.remove(path)
         keymap._cache['mtime'] = None
         keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
 
     def tearDown(self):
         path = keymap.keymap_path()
@@ -362,6 +371,80 @@ class BattlePassTouchTest(unittest.TestCase):
 
         self.assertEqual(task.sent_keys, [])
         self.assertTrue(task.clicked, '没校准时应该退到点右上角候选位置')
+
+
+class CropCapture:
+    """带裁剪框的假抓屏: 校准比例 != 手机整屏比例(这就是水平偏移的根因)。"""
+
+    def __init__(self, rect=(100, 100, 800, 800), raw=(1000, 1000)):
+        self.rect = rect
+        self.raw = raw
+        self.touches = []
+
+    def normalize_ratio(self, x, y):
+        rx, ry, rw, rh = self.rect
+        return ((rx + x * rw) / self.raw[0], (ry + y * rh) / self.raw[1])
+
+    def send_touch(self, action, x, y):
+        self.touches.append((action, round(x, 4), round(y, 4)))
+        return True
+
+    def send_key(self, key):
+        return False
+
+
+class OffsetAndPersistenceTest(unittest.TestCase):
+    """水平偏移的修法与"保存后重开又没了"的回归。"""
+
+    def setUp(self):
+        path = keymap.keymap_path()
+        if os.path.exists(path):
+            os.remove(path)
+        keymap._cache['mtime'] = None
+        keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
+        keymap._cache['offset'] = (0.0, 0.0)
+
+    def tearDown(self):
+        path = keymap.keymap_path()
+        if os.path.exists(path):
+            os.remove(path)
+
+    def test_mapped_key_is_converted_from_cropped_frame_to_phone_screen(self):
+        # 校准点 0.8 在裁剪框里, 还原到整幅手机画面应是 0.74, 不是 0.8。
+        keymap.save({'e': (0.8, 0.5)})
+        capture = CropCapture()
+        PhoneMirrorInteraction(capture).send_key('e', down_time=0.01)
+        self.assertEqual([t[1:] for t in capture.touches if t[0] == TOUCH_DOWN],
+                         [(0.74, 0.5)])
+
+    def test_offset_moves_every_touch(self):
+        keymap.save({'e': (0.5, 0.5)}, (0.05, 0.02))
+        capture = CropCapture()
+        PhoneMirrorInteraction(capture).send_key('e', down_time=0.01)
+        self.assertEqual([t[1:] for t in capture.touches if t[0] == TOUCH_DOWN],
+                         [(0.54, 0.516)])
+
+    def test_offset_survives_save_reload(self):
+        self.assertTrue(keymap.save({'e': (0.7, 0.6)}, (0.012, -0.008)))
+        keymap._cache['mtime'] = None
+        keymap._cache['map'] = None
+        keymap._cache['offset'] = (0.0, 0.0)
+        keymap._cache['offset'] = (0.0, 0.0)
+        self.assertEqual(keymap.load_offset(), (0.012, -0.008))
+        self.assertEqual(keymap.lookup('e'), (0.7, 0.6), '偏移不能被当成键名写进去')
+
+    def test_saving_one_key_keeps_the_offset(self):
+        keymap.save({'e': (0.7, 0.6)}, (0.03, 0.0))
+        mapping = keymap.load_user()
+        mapping['r'] = (0.2, 0.2)
+        keymap.save(mapping)
+        self.assertEqual(keymap.load_offset(), (0.03, 0.0))
+        self.assertIsNotNone(keymap.lookup('e'))
+
+    def test_offset_alone_does_not_count_as_calibrated(self):
+        keymap.save({}, (0.01, 0.0))
+        self.assertFalse(keymap.is_calibrated())
 
 
 def tearDownModule():

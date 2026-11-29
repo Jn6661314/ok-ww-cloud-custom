@@ -252,6 +252,9 @@ def translate_ui(message):
             "Workshop": "工坊",
             "Workshop Error": "工坊错误",
             "Workshop archive is too large.": "工坊压缩包过大。",
+            # 上游工坊已下线；离线快照缺 zip 时不要再弹裸 WinError 10054。
+            "Workshop archive is unavailable offline. Please update to the latest version.":
+                "工坊代码包未随当前版本附带，请更新到最新版后再导入。",
             "Workshop download URL is invalid.": "工坊下载地址无效。",
             "Zip files (*.zip)": "ZIP 文件 (*.zip)",
         },
@@ -1659,7 +1662,13 @@ class CharacterCodeTab(CustomTab):
                 filename = Path(str(code.get("filename") or urlparse(url).path)).name
                 cached = workshop_cache_path("codes", filename)
                 if not cached.is_file():
-                    raise
+                    # 上游工坊服务器已下线, 列表靠离线快照显示; 如果这版又没带
+                    # 对应的 zip, 原来的写法会把裸 WinError 10054 弹给用户,
+                    # 看起来像是队伍坏了。明确告诉他缺的是离线代码包。
+                    logger.warning(f'workshop archive download failed and no local snapshot: {error}')
+                    raise ValueError(self.tr(
+                        "Workshop archive is unavailable offline. Please update to the latest version."
+                    )) from error
                 logger.warning(f"workshop archive download failed, using local snapshot: {error}")
                 content = cached.read_bytes()
             if len(content) > 20_000_000:
