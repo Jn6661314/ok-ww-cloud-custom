@@ -617,12 +617,47 @@ class DeviceManager:
                 "resolution": f"{width}x{height}"
             }
 
+    def _ensure_preferred_phone_mirror(self):
+        """投屏模式把 preferred 指到投屏伪设备。
+
+        设备刷新会替换 pc_* 条目, devices.json 里上次选的 imei 可能已经不存在;
+        preferred 一丢, 任务侧 is_adb() 就退回 PC 分支, 手填的安卓编队不再生效。
+        """
+        preferred = self.get_preferred_device()
+        if preferred is not None and preferred.get('phone_mirror'):
+            return
+        candidates = [d for d in self.device_dict.values() if d.get('phone_mirror')]
+        if not candidates:
+            return
+        chosen = next((d for d in candidates if d.get('imei') == 'pc_phone_mirror'), candidates[0])
+        imei = chosen.get('imei')
+        if imei and self.config.get('preferred') != imei:
+            logger.info(f'手机投屏: 设备列表刷新, preferred 改为 {imei}')
+            self.config['preferred'] = imei
+
     def do_refresh(self, current=False):
+        # 先把不需要网络探测的设备(投屏伪设备 / PC 窗口 / 云浏览器)放进列表并
+        # 立刻发信号。以前要等 ADB/模拟器扫描(网桥模式下可能 arp + 逐 IP 探测
+        # 十几秒)和 do_start(内核最多等 30 秒)全部结束才发一次, 界面上就是
+        # 进去以后空好几秒。慢设备扫到后再补发一次, 列表 diff 更新即可。
         try:
-            self.refresh_emulators(current)
-            self.refresh_phones(current)
             self.update_pc_device()
             self.update_browser_device()
+        except Exception as e:
+            logger.error('refresh error', e)
+
+        if self.exit_event.is_set():
+            return
+        if getattr(self, 'phone_mirror_mode', False) or getattr(self, 'phone_mirror_engine_mode', False):
+            self._ensure_preferred_phone_mirror()
+        communicate.adb_devices.emit(True)
+
+        try:
+            # 手机投屏只用投屏通道, 没有必要再花十几秒去连 ADB / 模拟器。
+            if not (getattr(self, 'phone_mirror_mode', False)
+                    or getattr(self, 'phone_mirror_engine_mode', False)):
+                self.refresh_emulators(current)
+                self.refresh_phones(current)
         except Exception as e:
             logger.error('refresh error', e)
 

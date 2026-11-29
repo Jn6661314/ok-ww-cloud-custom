@@ -20,7 +20,10 @@
 """
 
 import os
+import struct
 import sys
+import threading
+import time
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -218,6 +221,44 @@ class PhoneMirrorCaptureMethodTest(unittest.TestCase):
         self.assertIn('Fake', capture.get_name())
         capture.close()
         self.assertTrue(inner.closed)
+
+
+class SocketFrameDecodeTest(unittest.TestCase):
+    """内置引擎的解码开销不能压在任务线程上(桌面端 WGC 直接给 BGR)。"""
+
+    @staticmethod
+    def _frame_payload(width=32, height=16):
+        nv12 = bytes([64]) * (width * height) + bytes([128]) * (width * height // 2)
+        return struct.pack('<III', width, height, len(nv12)) + nv12
+
+    def test_frame_received_as_memoryview_is_decoded(self):
+        from ok.device.capture_methods.phone_mirror_socket import PhoneMirrorSocketCaptureMethod
+        capture = PhoneMirrorSocketCaptureMethod(45678, target_height=16)
+        capture._on_frame(self._frame_payload())
+        frame = capture.do_get_frame()
+        self.assertIsNotNone(frame)
+        self.assertEqual(tuple(frame.shape[:2]), (16, 32))
+        self.assertIsInstance(capture._raw, memoryview)
+        capture.close()
+
+    def test_background_decode_prepares_frame_for_task_thread(self):
+        from ok.device.capture_methods.phone_mirror_socket import PhoneMirrorSocketCaptureMethod
+        capture = PhoneMirrorSocketCaptureMethod(45679, target_height=16)
+        worker = threading.Thread(target=capture._decode_loop, daemon=True)
+        worker.start()
+        try:
+            capture._on_frame(self._frame_payload())
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline and capture._decoded_seq != capture.frame_seq:
+                time.sleep(0.01)
+            self.assertEqual(capture._decoded_seq, capture.frame_seq,
+                             '后台解码线程应把最新一帧准备好, 任务线程直接取用')
+            self.assertIsNotNone(capture._decoded_frame)
+        finally:
+            capture._decode_wake.set()
+            capture._own_exit_event.set()
+            worker.join(timeout=2)
+            capture.close()
 
 
 class MaximizePhoneMirrorTest(unittest.TestCase):

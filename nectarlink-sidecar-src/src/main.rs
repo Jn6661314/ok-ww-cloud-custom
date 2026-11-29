@@ -483,7 +483,13 @@ async fn serve(
             let (mut reader, mut writer) = tokio::io::split(stream);
             // One writer, many senders: the pictures and the status lines
             // share the socket, so they go through one channel.
-            let (outgoing, mut outbox) = mpsc::unbounded_channel::<(u8, Vec<u8>)>();
+            //
+            // Bounded on purpose: an unbounded queue silently builds up whenever
+            // the writer falls behind (a slow client, Wi-Fi hiccup, or a large
+            // frame), and every queued frame is one more frame of latency. The
+            // source is a `watch` channel that always holds the newest picture,
+            // so backpressuring here costs freshness, not frames.
+            let (outgoing, mut outbox) = mpsc::channel::<(u8, Vec<u8>)>(4);
             let pictures = tokio::spawn({
                 let outgoing = outgoing.clone();
                 async move {
@@ -495,7 +501,7 @@ async fn serve(
                         let picture = frames.borrow_and_update().clone();
                         let Some(picture) = picture else { continue };
                         let payload = link::encode_frame(&picture);
-                        if outgoing.send((link::KIND_FRAME, payload)).is_err() {
+                        if outgoing.send((link::KIND_FRAME, payload)).await.is_err() {
                             break;
                         }
                     }
@@ -507,7 +513,7 @@ async fn serve(
                 let mut status = status.subscribe();
                 loop {
                     let Ok(line) = status.recv().await else { break };
-                    if outgoing.send((link::KIND_STATUS, line.into_bytes())).is_err() {
+                    if outgoing.send((link::KIND_STATUS, line.into_bytes())).await.is_err() {
                         break;
                     }
                 }

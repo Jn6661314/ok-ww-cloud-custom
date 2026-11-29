@@ -1222,6 +1222,15 @@ class BaseCombatTask(CombatCheck):
         """
         try:
             identity = self.android_locked_team_identity()
+            if identity and not getattr(self, '_manual_team_logged', False):
+                # 让用户在日志里能直接看到手机投屏确实吃了手填编队, 不用猜。
+                self._manual_team_logged = True
+                try:
+                    from src.char.CharFactory import canonical_display_name
+                    shown = ', '.join(canonical_display_name(n) for n in identity if n)
+                    self.log_info(f'手动编队生效(MuMu 安卓 Config, 手机投屏同样适用): {shown}')
+                except Exception:
+                    pass
             if identity is None:
                 identity = self.android_detect_team_identity()
         except Exception as e:

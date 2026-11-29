@@ -252,5 +252,47 @@ class IsAdbTest(unittest.TestCase):
         self.assertIsNone(task.is_adb())
 
 
+class DeviceRefreshSpeedTest(unittest.TestCase):
+
+    @staticmethod
+    def _manager(phone_mirror=True):
+        manager = bare_device_manager()
+        import threading
+        manager.exit_event = threading.Event()
+        manager.phone_mirror_mode = phone_mirror
+        manager.phone_mirror_engine_mode = False
+        manager.config['preferred'] = 'pc_stale_window'
+        manager.device_dict['pc_phone_mirror'] = {
+            'imei': 'pc_phone_mirror', 'device': 'windows', 'phone_mirror': True}
+        return manager
+
+    def test_device_list_signal_is_sent_before_slow_scans(self):
+        manager = self._manager()
+        calls = []
+        with patch.object(manager, 'update_pc_device', side_effect=lambda: calls.append('pc')), \
+             patch.object(manager, 'update_browser_device', side_effect=lambda: calls.append('browser')), \
+             patch.object(manager, 'refresh_emulators', side_effect=lambda current=False: calls.append('emulators')), \
+             patch.object(manager, 'refresh_phones', side_effect=lambda current=False: calls.append('phones')), \
+             patch.object(manager, 'do_start'), \
+             patch('ok.device.DeviceManager.communicate.adb_devices') as signal:
+            def emit(value):
+                calls.append('emit')
+            signal.emit.side_effect = emit
+            manager.do_refresh()
+        self.assertEqual(calls[:3], ['pc', 'browser', 'emit'],
+                         '静态设备应在 ADB/模拟器扫描前就发给界面')
+        self.assertNotIn('emulators', calls, '手机投屏模式不该再扫模拟器')
+        self.assertNotIn('phones', calls, '手机投屏模式不该再扫 ADB 手机')
+
+    def test_stale_preferred_is_repaired_to_mirror_device(self):
+        manager = self._manager()
+        with patch.object(manager, 'update_pc_device'), \
+             patch.object(manager, 'update_browser_device'), \
+             patch.object(manager, 'do_start'), \
+             patch('ok.device.DeviceManager.communicate.adb_devices'):
+            manager.do_refresh()
+        self.assertEqual(manager.config['preferred'], 'pc_phone_mirror')
+
+
 if __name__ == '__main__':
     unittest.main()

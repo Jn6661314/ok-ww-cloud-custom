@@ -141,6 +141,11 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
         self._decoded_lock = threading.Lock()
         self._decoded_seq = -1
         self._decoded_frame = None
+        # 解码线程: NV12->BGR + 裁剪归一化放到后台做, 任务线程来取帧时直接拿
+        # 已经解好的图。以前这一步在任务线程里做(每帧十几毫秒), 相当于凭空
+        # 多吃一帧延迟; 而桌面端 WGC 直接给 BGR, 没有这段开销。
+        self._decode_wake = threading.Event()
+        self._decode_thread = None
         # 最新一帧: (宽, 高, NV12 字节)
         self._raw = None
         self._raw_size = (0, 0)
@@ -177,6 +182,9 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
         self._running = True
         self._thread = threading.Thread(target=self._receive_loop, name='phone-mirror-recv', daemon=True)
         self._thread.start()
+        self._decode_thread = threading.Thread(target=self._decode_loop,
+                                               name='phone-mirror-decode', daemon=True)
+        self._decode_thread.start()
         deadline = time.monotonic() + FIRST_CONNECT_TIMEOUT
         while time.monotonic() < deadline:
             if self._socket is not None:
@@ -212,6 +220,10 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
                 sock.close()
             except Exception:
                 pass
+        self._decode_wake.set()
+        if self._decode_thread is not None:
+            self._decode_thread.join(timeout=1.0)
+            self._decode_thread = None
         if self._thread is not None:
             self._thread.join(timeout=1.0)
             self._thread = None
@@ -331,21 +343,54 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
         if len(payload) < 12:
             return
         width, height, size = struct.unpack('<III', payload[:12])
-        pixels = payload[12:]
-        if len(pixels) < size:
-            pixels = pixels + b'\x00' * (size - len(pixels))
+        # memoryview: 一帧 3~4MB, payload[12:] 会整帧拷一遍; 收帧线程在 60fps
+        # 下这一下就白烧掉几百 MB/s 内存带宽, 直接推高延迟。
+        pixels = memoryview(payload)[12:12 + size]
         with self._frame_lock:
             self._raw = pixels
             self._raw_size = (width, height)
             self.frame_seq += 1
         self._frame_ready.set()
+        self._decode_wake.set()
 
     # ------------------------------------------------------------------
     # 取帧
     # ------------------------------------------------------------------
 
+    def _decode_loop(self):
+        """后台把最新一帧转成 BGR; 解码慢就自动丢中间帧, 只追最新的。"""
+        while not self._stopped():
+            self._decode_wake.wait(0.5)
+            self._decode_wake.clear()
+            if self._stopped():
+                break
+            seq = self.frame_seq
+            with self._decoded_lock:
+                if seq == self._decoded_seq and self._decoded_frame is not None:
+                    continue
+            with self._frame_lock:
+                raw = self._raw
+                size = self._raw_size
+            if raw is None or size[0] <= 0 or size[1] <= 0:
+                continue
+            try:
+                self._decode_frame(seq, raw, size)
+            except Exception as e:
+                logger.debug(f'手机投屏: 后台解码失败({e})')
+
+    def _decode_frame(self, seq, raw, size):
+        frame = self._to_bgr(raw, size)
+        if frame is None:
+            return None
+        frame = self.adapt_frame(frame)
+        with self._decoded_lock:
+            self._decoded_seq = seq
+            self._decoded_frame = frame
+        return frame
+
     def do_get_frame(self):
         # 同一个 frame_seq 只解码一次: 预览窗口和任务可能在同一帧上各来取一次。
+        # 正常情况下后台解码线程已经准备好了, 这里只是兜底。
         seq = self.frame_seq
         with self._decoded_lock:
             if seq == self._decoded_seq and self._decoded_frame is not None:
@@ -355,14 +400,7 @@ class PhoneMirrorSocketCaptureMethod(BaseCaptureMethod):
             size = self._raw_size
         if raw is None or size[0] <= 0 or size[1] <= 0:
             return None
-        frame = self._to_bgr(raw, size)
-        if frame is None:
-            return None
-        frame = self.adapt_frame(frame)
-        with self._decoded_lock:
-            self._decoded_seq = seq
-            self._decoded_frame = frame
-        return frame
+        return self._decode_frame(seq, raw, size)
 
     def do_get_frame_wait(self, timeout):
         deadline = time.monotonic() + max(0.0, timeout)

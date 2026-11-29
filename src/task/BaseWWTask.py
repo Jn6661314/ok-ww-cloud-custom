@@ -137,10 +137,20 @@ class BaseWWTask(BaseTask):
         框架原实现只看 device 字段('adb'/'emulator'), 这里补上手机投屏的判定。
         """
         device = None
+        manager = None
         try:
-            device = self._executor.device_manager.get_preferred_device()
+            manager = self._executor.device_manager
+            device = manager.get_preferred_device()
         except Exception:
             device = None
+        # 投屏模式下 preferred 可能还指着上一次选的设备, 或干脆被刷新流程清掉。
+        # 此时不能退回 PC 路径 —— 否则「MuMu 安卓 Config」的手动编队完全不生效,
+        # 又去用 PC 的 char_N_text 徽章模板乱认(画面里根本没有那些徽章)。
+        if manager is not None and (
+                getattr(manager, 'phone_mirror_engine_mode', False)
+                or getattr(manager, 'phone_mirror_mode', False)):
+            if device is None or device.get('phone_mirror') or device.get('device') == 'windows':
+                return True
         if not device:
             return None
         if device.get('phone_mirror'):
@@ -1423,6 +1433,17 @@ class BaseWWTask(BaseTask):
             cfg = getattr(self, 'android_config', None) or {}
         except Exception:
             cfg = {}
+        manual_keys = ('MuMu 编队角色1', 'MuMu 编队角色2', 'MuMu 编队角色3', 'MuMu 编队')
+        if not any(str(cfg.get(key) or '').strip() for key in manual_keys):
+            # 任务对象是在启动时建的; 用户中途在设置里填了编队, 老对象手里的
+            # 副本还是空的。每次读盘前再取一次, 手机投屏/安卓都同样生效。
+            try:
+                live = self.get_global_config('MuMu 安卓 Config')
+                if isinstance(live, dict) and any(str(live.get(key) or '').strip() for key in manual_keys):
+                    cfg = live
+                    self.android_config = live
+            except Exception:
+                pass
 
         # 新路径: 三个槽位下拉, 选官方名 -> canonical。按顺序, 跳过空槽位。
         slot_canonicals = []

@@ -105,6 +105,43 @@ class ConfiguredTeamTest(unittest.TestCase):
         self.assertIsNone(bare_task({'MuMu 编队': '   ', 'MuMu 编队角色1': ''}).android_configured_team())
 
 
+class PhoneMirrorManualTeamTest(unittest.TestCase):
+
+    def test_phone_mirror_stays_android_when_preferred_device_is_missing(self):
+        """投屏刷新会换掉 pc_* 设备, preferred 可能暂时指不到任何设备。
+
+        以前这时 is_adb() 返回 None -> 走 PC 的 char_N_text 徽章识别 ->
+        手填的 MuMu 编队完全不用, 画面里根本没有那些徽章, 编队就乱了。
+        """
+        manager = type('M', (), {
+            'phone_mirror_engine_mode': True,
+            'phone_mirror_mode': True,
+            'get_preferred_device': lambda self: None,
+        })()
+        task = bare_task({'MuMu 编队角色1': 'Yuanwu', 'MuMu 编队角色2': 'Augusta'})
+        task._executor = type('E', (), {'device_manager': manager})()
+        self.assertTrue(task.is_adb())
+        self.assertEqual(len(task.android_configured_team()), 2)
+
+    def test_browser_device_is_not_forced_to_android_by_mirror_flag(self):
+        manager = type('M', (), {
+            'phone_mirror_engine_mode': False,
+            'phone_mirror_mode': True,
+            'get_preferred_device': lambda self: {'device': 'browser', 'imei': 'browser'},
+        })()
+        task = bare_task({})
+        task._executor = type('E', (), {'device_manager': manager})()
+        self.assertFalse(task.is_adb())
+
+    def test_manual_team_is_reloaded_if_config_was_filled_after_task_created(self):
+        live = {'MuMu 编队角色1': 'Yuanwu', 'MuMu 编队角色2': 'Augusta', 'MuMu 编队角色3': ''}
+        task = bare_task({})
+        task.get_global_config = lambda option: live if option == 'MuMu 安卓 Config' else {}
+        team = task.android_configured_team()
+        self.assertEqual(len(team), 2)
+        self.assertIs(task.android_config, live)
+
+
 class ConfigRegistrationTest(unittest.TestCase):
 
     def test_dropdown_slots_registered(self):
