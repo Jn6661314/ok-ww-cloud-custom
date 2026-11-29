@@ -7,6 +7,12 @@
 
 ---
 
+## 2026-11-29
+
+| 版本 | 一句话摘要 |
+| --- | --- |
+| [v1.8.31](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.31) | **修好 NectarLink 桌面投屏窗口被当成 PC**：设备字典已有 `phone_mirror=True`，但输入通道仍是普通 `PynputInteraction`，`TouchMode.is_touch` 只认 ADB/内置引擎 → `esc` 没有改写成键位表的 `` ` ``、技能键也白按（桌面端把按键当 Android 按键注入，手游只认触点）。新增 `DesktopPhoneMirrorInteraction`（Pynput 子类）：命中 `phone_mirror_keymap.json` 就把屏幕比例换算成归一化帧坐标、再经抓屏适配层还原成绝对坐标，在投屏窗口里点鼠标；未校准的键保留原键盘路径，普通远控窗口不受影响；点击前自动置前。`TouchMode` 改看 `is_phone_mirror_input` 标记，内置引擎与桌面端共用一张键位表、返回/菜单/F2/斩杀语义一致。新增 6 项测试，Python 全量 **526 项通过**；按约定不做实机验证 |
+
 ## 2026-11-28
 
 | 版本 | 一句话摘要 |

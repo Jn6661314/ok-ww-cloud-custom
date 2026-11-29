@@ -157,6 +157,9 @@ RELATIVE_FILES = [
     'src/phone_mirror_preview.py',
     'ok/device/capture_methods/phone_mirror_socket.py',
     'ok/device/interaction_methods/phone_mirror.py',
+    # NectarLink 桌面端投屏窗口: 按键 -> 键位表 -> 窗口里的鼠标点击,
+    # 否则桌面端会被当成 PC(esc/F2), 手机上的鸣潮不会响应
+    'ok/device/interaction_methods/phone_mirror_desktop.py',
     # 内置投屏内核(无界面): 自己跟手机配对、拉流并用 Windows 自带解码器解码,
     # 画面经本机 socket 推给 ok-ww。源码在 nectarlink 仓库的 core/nectarlink-sidecar
     # (MPL-2.0, 用 cargo build -p nectarlink-sidecar --release 构建), 这里放成品。

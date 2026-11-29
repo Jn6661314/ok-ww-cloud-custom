@@ -48,6 +48,13 @@ try:
 except Exception:  # pragma: no cover - 只在旧版本目录里才会发生
     PhoneMirrorInteraction = None
 
+# NectarLink 桌面投屏窗口: 输入还是真实鼠标, 但按键要走手机键位表变成点击。
+# 不用普通 PynputInteraction, 否则任务会把投屏窗口当 PC(发 esc/F2 而不是触点)。
+try:
+    from ok.device.interaction_methods.phone_mirror_desktop import DesktopPhoneMirrorInteraction
+except Exception:  # pragma: no cover - 只在旧版本目录里才会发生
+    DesktopPhoneMirrorInteraction = None
+
 # 安卓设备(真机/模拟器)启动流程里用 adb 拉起游戏的节流参数。
 # 模拟器开机后游戏不会自动运行, 需要显式发 LAUNCHER intent;
 # 而 do_start 在"等待设备就绪"的循环里会被反复调用, 所以两次拉起之间要留冷却。
@@ -248,7 +255,14 @@ class DeviceManager:
         self.windows_capture_config['title'] = pattern
         self.windows_capture_config['hwnd_class'] = None
         self.windows_capture_config['top_hwnd_class'] = None
-        if force_pynput:
+        if phone and DesktopPhoneMirrorInteraction is not None:
+            # 桌面投屏窗口里是手机画面: 虽然输入仍走 Pynput 鼠标, 但按键必须
+            # 按手机键位表变成窗口里的点击, 再由 NectarLink 转成手机触点。
+            # 用普通 PynputInteraction 会让任务走 PC 语义(esc/F2), 正是这次的问题。
+            self.win_interaction_class = DesktopPhoneMirrorInteraction
+            self.config['interaction'] = 'Pynput'
+            logger.info('NectarLink 桌面投屏: 输入改用手机键位映射(按键 -> 投屏点击)')
+        elif force_pynput:
             self.win_interaction_class = PynputInteraction
             self.config['interaction'] = 'Pynput'
         if self.hwnd_window is not None:

@@ -67,9 +67,15 @@ class TouchMode:
         变成触点的通道(ADB `input keyevent` / 投屏内核的触点注入)才把 esc
         语义换成键位表的 ` 键。
 
-        手机投屏(内置引擎)也算触屏: 手游不认 esc / KEYCODE_BACK, 按下去只会弹
-        "是否退出游戏"; 它的返回/菜单同样要用键位表的 ` —— 由
-        ``src/phone_mirror_keymap`` 翻译成那个位置的触点。
+        手机投屏也算触屏, 包括两种模式:
+          * 内置引擎 —— 点击直接变成手机触点;
+          * NectarLink 桌面端 —— 输入通道是 Pynput 鼠标, 但按键经键位表变成
+            投屏窗口里的点击, 由桌面端转成手机触点。
+
+        桌面端以前漏在这里: 设备字典明明有 phone_mirror=True, 但 interaction
+        是 PynputInteraction, 于是被当成 PC —— send_key('esc') 没有被改写成
+        键位表的 `, 返回/打开菜单全用了 PC 语义。这里改看 interaction 上的
+        ``is_phone_mirror_input`` 标记, 两种投屏通道都能识别。
         """
         try:
             if not self.task.is_adb():
@@ -77,11 +83,10 @@ class TouchMode:
             interaction = getattr(self.task.executor, 'interaction', None)
             if interaction is None:
                 return True
-            from ok.device.interaction_methods.adb import ADBInteraction
-            if isinstance(interaction, ADBInteraction):
+            if getattr(interaction, 'is_phone_mirror_input', False):
                 return True
-            from ok.device.interaction_methods.phone_mirror import PhoneMirrorInteraction
-            return isinstance(interaction, PhoneMirrorInteraction)
+            from ok.device.interaction_methods.adb import ADBInteraction
+            return isinstance(interaction, ADBInteraction)
         except Exception:
             try:
                 return bool(self.task.is_adb())
@@ -90,14 +95,19 @@ class TouchMode:
 
     @property
     def is_phone_mirror(self):
-        """当前输入是否来自手机投屏(内置引擎)的触点通道。
+        """当前输入是否来自手机投屏(内置引擎 或 NectarLink 桌面端窗口)。
 
         和 is_touch 的区别: MuMu/ADB 也走触屏语义, 但它有自己的键位映射, 不读
         ``configs/phone_mirror_keymap.json``。只有投屏才用那张自定义表。
         """
         try:
+            interaction = getattr(self.task.executor, 'interaction', None)
+            if interaction is None:
+                return False
+            if getattr(interaction, 'is_phone_mirror_input', False):
+                return True
             from ok.device.interaction_methods.phone_mirror import PhoneMirrorInteraction
-            return isinstance(getattr(self.task.executor, 'interaction', None), PhoneMirrorInteraction)
+            return isinstance(interaction, PhoneMirrorInteraction)
         except Exception:
             return False
 

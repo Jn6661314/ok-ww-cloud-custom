@@ -28,6 +28,10 @@ class PhoneMirrorInteraction(BaseInteraction):
         capture: PhoneMirrorSocketCaptureMethod, 负责收画面和发输入。
     """
 
+    # TouchMode 靠这个标记判断"当前输入会变成手机触点"(内置引擎和桌面端都算),
+    # 不再依赖具体类名 —— 桌面端是 Pynput 的子类, isinstance 判断会漏掉。
+    is_phone_mirror_input = True
+
     def __init__(self, capture):
         super().__init__(capture)
 
