@@ -24,6 +24,9 @@ NO_ENEMY_EXIT_SECONDS = 2.0
 # 判成"没敌人", 战斗中途中断去走奖励; 官方 TacetTask 要等 walk_to_treasure 30 秒
 # 超时才发现"战斗仍在进行", 表现就是敌人没打完却莫名其妙停了。
 CLOUD_NO_ENEMY_EXIT_SECONDS = 6.0
+# 云游戏单帧战斗检测失败后的确认时间: 大招动画结束/技能特效切换的那一帧,
+# 锁定图标和血条可能同时缺失, 立刻 raise NotInCombatException 会把还在打的目标判死。
+CLOUD_CHECK_FALSE_GRACE = 2.0
 # 云游戏重锁时血条消失多久才认定目标死亡: 串流延迟 + 技能特效遮挡下 1.2 秒太短。
 CLOUD_RETARGET_HEALTH_LOST = CLOUD_HEALTH_LOST_GRACE
 # 云游戏锁定图标: 锁定时骷髅外圈为金色, 未锁定为灰色。视频压缩后 has/no_target_cloud 模板分数只差约 0.01,
@@ -80,6 +83,7 @@ class CombatCheck(BaseWWTask):
         self.target_enemy_error_notified = False
         self._cloud_health_lost_at = 0
         self._no_enemy_since = 0
+        self._cloud_check_false_since = 0
         self.cds = {
         }
         self.esc_count = 0
@@ -137,6 +141,7 @@ class CombatCheck(BaseWWTask):
         self.boss_health_box = None
         self._cloud_health_lost_at = 0
         self._no_enemy_since = 0
+        self._cloud_check_false_since = 0
         self.last_in_realm_not_combat = 0
         self.has_lavitator = False
         self.can_break = False
@@ -255,6 +260,17 @@ class CombatCheck(BaseWWTask):
 
     def is_boss(self):
         return self.find_one('boss_break_shield') or self.find_one('boss_break_lock')
+
+    def reset_no_enemy_timers(self):
+        """重新给战斗检测一个完整窗口。
+
+        大招动画期间 in_liberation 会让 in_combat() 直接放行, 但"无敌人"计时器
+        不会走; 动画一结束, 旧的计时器可能已经超时, 立刻被判脱战(实测停在
+        Mornye:click_liberation end 的同一秒)。动画开始/结束都要重置。
+        """
+        self._no_enemy_since = 0
+        self._cloud_health_lost_at = 0
+        self._cloud_check_false_since = 0
 
     def no_enemy_for(self, seconds=None):
         """连续没有目标/血条的时间是否超过阈值。
@@ -415,6 +431,11 @@ class CombatCheck(BaseWWTask):
                     logger.debug('android retarget retry succeeded')
                     return self.scene.set_in_combat()
                 logger.error('android retarget retry failed, break out of combat')
+            if self.is_browser() and not self.no_enemy_for():
+                # target_enemy() 的 3 秒超时不能绕过云游戏 6 秒无敌人窗口:
+                # 大招/特效期间目标会短暂不可见, 重锁失败也要坚持到窗口结束。
+                logger.info('cloud retarget failed but no-enemy window still open, keep fighting')
+                return self.scene.set_in_combat()
             return self.reset_to_false(reason='target enemy failed')
         else:
             from src.task.AutoCombatTask import AutoCombatTask

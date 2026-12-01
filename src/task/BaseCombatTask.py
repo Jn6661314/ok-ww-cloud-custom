@@ -11,7 +11,7 @@ from src import text_white_color
 from src.char import BaseChar
 from src.char.BaseChar import SwitchPriority, dot_color  # noqa
 from src.char.CharFactory import apply_team_char_classes, get_char_by_pos
-from src.combat.CombatCheck import CombatCheck
+from src.combat.CombatCheck import CombatCheck, CLOUD_CHECK_FALSE_GRACE
 from src.task.BaseWWTask import isolate_white_text_to_black, binarize_for_matching
 
 logger = Logger.get_logger(__name__)
@@ -144,6 +144,9 @@ class BaseCombatTask(CombatCheck):
             if check_function():
                 if animation_start > 0:
                     self._in_liberation = False
+                    # 动画期间战斗检测被放行, 无敌人计时器却没有暂停。不重置的话
+                    # 动画结束第一帧就用旧计时器判脱战(实测与目标标记仍在冲突)。
+                    self.reset_no_enemy_timers()
                     logger.debug(f'animation ended')
                     return
                 else:
@@ -155,12 +158,14 @@ class BaseCombatTask(CombatCheck):
             else:
                 if animation_start == 0:
                     animation_start = time.time()
+                    self.reset_no_enemy_timers()
                     logger.debug(f'animation started: {animation_start}')
                 self._in_liberation = True
                 self.next_frame()
         # 动画检测超时时 _in_liberation 可能仍为 True, 会让 in_combat() 永远返回 True,
         # 导致怪物已经死了还在继续自动战斗。超时必须清掉这个标志。
         self._in_liberation = False
+        self.reset_no_enemy_timers()
         logger.info(f'send_key_and_wait_animation timed out {key}')
 
     def refresh_cd(self):
@@ -342,7 +347,10 @@ class BaseCombatTask(CombatCheck):
             exception_type (Exception, optional): 要抛出的异常类型。默认为 NotInCombatException。
         """
         exception_type = None
-        logger.error(message)
+        # 带上 CombatCheck 判定的具体原因(目标失败/无敌人/结束条件), 便于区分
+        # "真打完了"和"大招动画后一帧误判", 不再只看到笼统的 not in combat。
+        reason = getattr(self, 'out_of_combat_reason', '')
+        logger.error(f'{message} reason={reason}')
         if self.wait_feature('revive_confirm_hcenter_vcenter', threshold=0.8, time_out=2):
             self.log_info(self.tr('raise_not_in_combat char dead'))
             if self.reset_to_false(reason=message):
@@ -366,6 +374,7 @@ class BaseCombatTask(CombatCheck):
         self._abyss_combat_active = False
         self._abyss_timer_checked_at = 0
         self._abyss_timer_value = None
+        self._cloud_check_false_since = 0
         return super().do_reset_to_false()
 
     def do_check_in_combat(self, target):
@@ -1083,6 +1092,27 @@ class BaseCombatTask(CombatCheck):
             config_task = self.get_task_by_class(AutoCombatTask)
         return bool(config_task and config_task.config.get('Switch to Healer before and after Combat'))
 
+    def _cloud_combat_check_failed(self):
+        """云游戏: 单帧检测失败不立刻退出, 连续失败超过宽限才确认脱战。
+
+        大招动画结束、技能特效切换时, 锁定图标和血条可能同一帧消失, 目标标记
+        其实还在(任务没完成)。旧代码一帧 False 就 raise NotInCombatException,
+        表现为"正打着就停了"。
+        """
+        if self.in_combat():
+            self._cloud_check_false_since = 0
+            return False
+        now = time.monotonic()
+        since = getattr(self, '_cloud_check_false_since', 0)
+        if not since:
+            self._cloud_check_false_since = now
+            return False
+        return now - since >= CLOUD_CHECK_FALSE_GRACE
+
+    def _combat_check_failed(self):
+        browser = getattr(self, 'is_browser', lambda: False)()
+        return self._cloud_combat_check_failed() if browser else not self.in_combat()
+
     def sleep_check(self):
         """休眠指定时间, 并在休眠前后检查战斗状态。
 
@@ -1095,14 +1125,14 @@ class BaseCombatTask(CombatCheck):
         # self.log_debug(f'sleep_check {self._in_combat}')
         if self._in_combat:
             self.next_frame()
-            if not self.in_combat():
+            if self._combat_check_failed():
                 self.raise_not_in_combat('sleep check not in combat')
 
     def check_combat(self):
         """检查当前是否处于战斗状态, 如果不是则抛出异常。"""
         if self.skip_combat_check:
             return
-        if self._in_combat and not self.in_combat():
+        if self._in_combat and self._combat_check_failed():
             # if self.debug:
             #     self.screenshot('not_in_combat_calling_check_combat')
             self.raise_not_in_combat('combat check not in combat')
