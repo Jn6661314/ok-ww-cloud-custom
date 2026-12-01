@@ -24,15 +24,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 | [v1.8.34](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.34) | **修云鸣潮目标标记还在却提前停打**：大招动画结束那一帧用旧计时器判脱战、云游戏重锁失败绕过宽限窗口，两处都改为给足窗口；新增 9 项回归，全量 562 项通过 |
 | [v1.8.33](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.33) | **手机投屏用上手动编队设置**（识别不准时不再退回 PC 徽章模板，`preferred` 自动修回投屏设备、配置实时生效）；**内置投屏跟手度优化**（默认 60fps、转色/缩放到后台线程、memoryview 收帧、内核有界帧队列）；**设备列表秒出**（静态设备先发、投屏跳过 ADB/模拟器扫描）。附解压即用成品包 |
 | [v1.8.32](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.32) | **修投屏触点水平偏移**（校准画面比例还原成手机整屏比例），新增水平/垂直偏移微调（带十字落点预览），点完自动保存 + 用户目录共享一份，换版本目录不再丢映射；桌面端校准窗口能显示手机画面；工坊补 82 个离线代码包不再报 `WinError 10054`；修每日任务三处崩溃；附解压即用成品包 |
-| [v1.8.31](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.31) | **修好 NectarLink 桌面投屏窗口被当成 PC**：桌面端输入改走同一张手机键位表（按键变投屏窗口里的鼠标点击），返回/菜单、F2、技能键按手机语义；附解压即用成品包 |
-| [v1.8.30](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.30) | **附解压即用成品包**。手机投屏修「点开始没反应」与画面越来越卡；新增斩杀/索拉指南/先约电台触点；修活跃度读不到、反复按返回、「书开着却找不到列表」；默认码率 8M → 0.8M |
-| [v1.8.29](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.29) | 关掉 ok-ww 后投屏内核不再残留（atexit + Job Object），配置里新增「停止投屏内核」按钮；测试口径纠正为 486 项 |
-| [v1.8.28](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.28) | 配对不再误复用残留内核、补回 `child_session` 方法、云游戏默认分辨率改 1600×900（Win10 闪退）；精简本文档与安装提示词 |
-| [v1.8.27](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.27) | 基线升到官方 v3.8.18 + 修掉上游评审的 7 个问题 + 首个「解压即用」绿色成品包 |
-| [v1.8.26](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.26) | 手机投屏按键变可校准触点 + 电脑上实时显示手机画面 |
-| [v1.8.25](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.25) | 修投屏「连上但启动不了」（抓屏通道连接晚几十毫秒） |
-| [v1.8.24](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.24) | 修投屏连不上（手机端关掉了这台电脑的自动重连） |
-| 更早版本 | 见 [`CHANGES.md`](CHANGES.md) |
+| 更早版本 | 见 [`CHANGES.md`](CHANGES.md) 或 [Releases](https://github.com/Jn6661314/ok-ww-cloud-custom/releases) |
 
 # ok-wuthering-waves 云鸣潮定制补丁
 
@@ -62,7 +54,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 
 ## 功能更新内容
 
-一句话概览：**官方 v3.8.18 之上的云游戏多账号 + MuMu/安卓模拟器定制 + 历史功能回归**。
+一句话概览：**在官方 v3.8.18 之上，补齐云鸣潮多账号与后台输入、MuMu/安卓模拟器操作、NectarLink 真机投屏（内置内核 + 键位映射/校准）、远控串流窗口，以及拉海洛方块无尽模式和工坊等历史功能**。
 
 > 本仓库从 v1.6.0 起**以官方 v3.8.15 为基线**（v1.8.27 起升到 **v3.8.18**）：官方已原生支持云鸣潮，并且日常任务只注册一次、
 > 按所选设备自动区分 PC / 云鸣潮操作。因此这里只保留官方尚未具备的那部分定制。
