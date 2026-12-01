@@ -2,7 +2,8 @@
 
 本文件按**日**汇总。每一版的完整改动明细（中英双语）见
 [Releases](https://github.com/Jn6661314/ok-ww-cloud-custom/releases)；
-成品包也可用夸克网盘下载：[okww定制版](https://pan.quark.cn/s/af01698e3241)（公开链接、无需提取码，含全部历史版本）。
+成品包也可用夸克网盘下载：[okww定制版](https://pan.quark.cn/s/af01698e3241)（公开链接、无需提取码，含全部历史版本）；
+或百度网盘：[okww定制版](https://pan.baidu.com/s/1faot6HdV_PhcGAKEdNrohQ?pwd=9r4l)（提取码 `9r4l`，永久有效，含已上传版本）。
 
 所有条目均已在运行目录实际验证。
 

@@ -41,6 +41,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 >
 > **不想折腾？** 从 [Releases](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/latest)
 > 或 [夸克网盘「okww定制版」](https://pan.quark.cn/s/af01698e3241)（公开链接、无需提取码，含全部历史版本）
+> 或 [百度网盘「okww定制版」](https://pan.baidu.com/s/1faot6HdV_PhcGAKEdNrohQ?pwd=9r4l)（提取码 `9r4l`，永久有效，含已上传版本）
 > 下载 `ok-ww-custom-vX.Y.Z-full.7z`（绿色包，含 Python 环境与官方 v3.8.18 全部文件），
 > 解压到任意文件夹后双击 `ok-ww.exe` 即可：不用装 Python、不用跑 `restore.py`、不用 AI、
 > 也不用安装或写注册表。包里是**自建的轻量启动器**（不碰 git），不会像官方启动器那样
