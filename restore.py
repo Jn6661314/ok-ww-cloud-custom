@@ -110,7 +110,7 @@ DEFAULT_BASE = (Path.home() / 'AppData' / 'Local' / 'ok-ww'
                 / 'data' / 'apps' / 'ok-ww')
 
 # 我们改动/新增的全部文件（相对 working / repo 根目录）
-# 基线：官方 ok-ww v3.8.18。包含云端（云鸣潮）与
+# 基线：官方 ok-ww v3.8.19。包含云端（云鸣潮）与
 # MuMu/安卓模拟器两套定制；纯云端、可直接向上游提 PR 的版本在 official-cloud 分支。
 RELATIVE_FILES = [
     'config.py',

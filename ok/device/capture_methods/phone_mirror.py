@@ -67,6 +67,20 @@ class PhoneMirrorCaptureMethod(BaseWindowsCaptureMethod):
     def hwnd_window(self, hwnd_window):
         self.inner.hwnd_window = hwnd_window
 
+    # v3.8.19 的 BaseWindowsCaptureMethod.get_frame() 会读 self._hwnd_window
+    # 上报帧尺寸; 适配器没有这个属性时 __getattr__ 会去 inner 上找, 老抓屏类
+    # 没有 _hwnd_window 就抛 AttributeError, 连带 width/height 都读不出来。
+    @property
+    def _hwnd_window(self):
+        return getattr(self.inner, '_hwnd_window', None)
+
+    @_hwnd_window.setter
+    def _hwnd_window(self, value):
+        try:
+            self.inner._hwnd_window = value
+        except Exception:
+            pass
+
     @property
     def exit_event(self):
         event = getattr(self.inner, 'exit_event', None)

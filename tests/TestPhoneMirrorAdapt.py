@@ -204,6 +204,19 @@ class PhoneMirrorCaptureMethodTest(unittest.TestCase):
         self.assertAlmostEqual(abs_y, inner.origin[1] + 200 + 700, delta=1)
         self.assertAlmostEqual(scale, 1080 / 700, places=6)
 
+    def test_v3819_frame_size_reporting_uses_inner_window(self):
+        """v3.8.19: 上游 get_frame 读 _hwnd_window 上报尺寸, 适配器必须转发。"""
+        reported = []
+        inner = FakeInnerCapture(make_frame())
+        inner._hwnd_window = SimpleNamespace(
+            report_frame_size=lambda w, h: reported.append((w, h)))
+        capture = PhoneMirrorCaptureMethod(inner)
+        capture.get_frame()
+        # 上报的是适配后(归一化)的帧尺寸, 与任务实际拿到的画面一致。
+        self.assertEqual(reported, [(capture.width, capture.height)])
+        self.assertEqual(capture.height, 1080)
+        self.assertGreater(capture.width, 0)
+
     def test_no_rect_falls_back_to_whole_window(self):
         black = np.zeros((1080, 1920, 3), dtype=np.uint8)
         inner = FakeInnerCapture(black)

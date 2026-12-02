@@ -1979,7 +1979,8 @@ class BaseWWTask(BaseTask):
         # Function to check if a component forms a ring
 
     def find_monthly_card(self):
-        return self.find_one('monthly_card', threshold=0.65, horizontal_variance=0.05, vertical_variance=0.05)
+        # Mail screens can match this template at scores up to 0.72 (issue #1890).
+        return self.find_one('monthly_card', threshold=0.75, horizontal_variance=0.05, vertical_variance=0.05)
 
     def handle_monthly_card(self):
         # MONTHLY CARD FALSE POSITIVE GUARD: 月卡弹窗只会在两个时机出现 —— 登录阶段

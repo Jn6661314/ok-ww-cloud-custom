@@ -11,7 +11,7 @@ from src.phone_mirror_config import (MODE_DESKTOP, MODE_ENGINE,
 from src.task.process_feature import process_feature
 from src.task.task_icons import task_icon
 
-version = "v3.8.18"
+version = "v3.8.19"
 
 logger = Logger.get_logger(__name__)
 

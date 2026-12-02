@@ -605,6 +605,12 @@ class BaseCombatTask(CombatCheck):
                     self.sleep(0.1)
                     continue
                 current_char.perform()
+            # v3.8.19: 复活弹窗交给刷声骸任务处理, 别在战斗里误判成脱战。
+            revive_popup = 'revive_confirm_hcenter_vcenter'
+            if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
+                self.next_frame()
+                if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
+                    self.raise_not_in_combat('combat_once ended with revive popup')
         except CharDeadException as e:
             raise e
         except NotInCombatException as e:

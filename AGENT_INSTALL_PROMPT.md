@@ -59,7 +59,7 @@ pip install adbutils onnxruntime opencv-python numpy。
 - 装完还是官方版 / 定制被刷回：官方启动器（pyappify）会 `git checkout -f` 到 app.json
   里的版本 tag，丢弃未提交改动。restore.py 已把版本 tag 钉到定制提交
   （pin_version_tag_to_head），务必用它部署，不要手动只拷 .py。重跑 restore 再启动。
-  排查：`git -C <repo> reflog -5` 看 checkout；`git -C <repo> rev-parse v3.8.18^{commit}`
+  排查：`git -C <repo> reflog -5` 看 checkout；`git -C <repo> rev-parse v3.8.19^{commit}`
   应等于 `git -C <repo> rev-parse HEAD`。启动崩溃时启动器会绕开 git 整份重装，所以先看
   working/logs/ok-script.log 里的 `ok:__init__ error` / `RuntimeError: Can not find global
   config X`（配置改名漏改引用），修好再 restore。

@@ -34,7 +34,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 > **不想折腾？** 从 [Releases](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/latest)
 > 或 [夸克网盘「okww定制版」](https://pan.quark.cn/s/af01698e3241)（公开链接、无需提取码，含全部历史版本）
 > 或 [百度网盘「okww定制版」](https://pan.baidu.com/s/1faot6HdV_PhcGAKEdNrohQ?pwd=9r4l)（提取码 `9r4l`，永久有效，含已上传版本）
-> 下载 `ok-ww-custom-vX.Y.Z-full.7z`（绿色包，含 Python 环境与官方 v3.8.18 全部文件），
+> 下载 `ok-ww-custom-vX.Y.Z-full.7z`（绿色包，含 Python 环境与官方 v3.8.19 全部文件），
 > 解压到任意文件夹后双击 `ok-ww.exe` 即可：不用装 Python、不用跑 `restore.py`、不用 AI、
 > 也不用安装或写注册表。包里是**自建的轻量启动器**（不碰 git），不会像官方启动器那样
 > 一启动就把定制补丁还原掉。
@@ -54,9 +54,9 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 
 ## 功能更新内容
 
-一句话概览：**在官方 v3.8.18 之上，补齐云鸣潮多账号与后台输入、MuMu/安卓模拟器操作、NectarLink 真机投屏（内置内核 + 键位映射/校准）、远控串流窗口，以及拉海洛方块无尽模式和工坊等历史功能**。
+一句话概览：**在官方 v3.8.19 之上，补齐云鸣潮多账号与后台输入、MuMu/安卓模拟器操作、NectarLink 真机投屏（内置内核 + 键位映射/校准）、远控串流窗口，以及拉海洛方块无尽模式和工坊等历史功能**。
 
-> 本仓库从 v1.6.0 起**以官方 v3.8.15 为基线**（v1.8.27 起升到 **v3.8.18**）：官方已原生支持云鸣潮，并且日常任务只注册一次、
+> 本仓库从 v1.6.0 起**以官方 v3.8.15 为基线**（v1.8.27 起 v3.8.18，现合入 **v3.8.19**）：官方已原生支持云鸣潮，并且日常任务只注册一次、
 > 按所选设备自动区分 PC / 云鸣潮操作。因此这里只保留官方尚未具备的那部分定制。
 
 - 云鸣潮启动支持；每个账号独立浏览器 Cookie profile，互不串号（目录整体换入换出，不改底层框架）
@@ -91,9 +91,9 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 
 详细的逐项更新说明见 [`CHANGES.md`](CHANGES.md)。
 
-## 与官方 v3.8.18 的差异
+## 与官方 v3.8.19 的差异
 
-| 能力 | 官方 v3.8.18 | 本仓库 v1.8.30 |
+| 能力 | 官方 v3.8.19 | 本仓库 |
 | --- | --- | --- |
 | 云鸣潮设备入口 / 启动 / 掉线重连 | ✅ 原生 | 沿用官方 |
 | 日常任务注册次数 | ✅ 单个 `DailyTask`，按所选设备自动区分操作 | 沿用官方（已删除我们自建的「云每日」） |
@@ -167,9 +167,8 @@ MuMu / 安卓定制、无尽模式、详情页直接开始、玩法说明弹窗�
    - 设置里能看到「Enable Blur」（官方自带，默认开启），勾选后云游戏右下角 UID 被模糊/图案覆盖（可选 Blur / Inpaint）。
    - 「角色代码」页（含工坊）存在。
 
-> **基线版本**：本补丁以官方 **v3.8.18** 为基线。如果你的官方 ok-ww 还是 v3.8.17 或更早，
-> 请先把官方更新到 v3.8.18 再打补丁（或直接用 Release 里的成品包，它已经把版本对齐好了），
-> 否则会出现文件对不上。
+> **基线版本**：本补丁以官方 **v3.8.19** 为基线。旧版本请先更新到 v3.8.19 再打补丁
+> （或直接用 Release 里的成品包），否则会出现文件对不上。
 
 ## MuMu / 安卓模拟器
 
@@ -288,7 +287,7 @@ ok-ww 自带更新会还原 `working` 和 `repo` 中的文件。两种恢复方�
 
 ### 启动器什么时候会刷掉定制（v1.8.3 / v1.8.4 实测边界）
 
-启动器（pyappify）正常启动/自检时：读 `app.json` 的 `current_version`（如 `v3.8.18`）→
+启动器（pyappify）正常启动/自检时：读 `app.json` 的 `current_version`（如 `v3.8.19`）→
 在 `repo` 里找**同名 git tag** → `git checkout -f <tag>`。`-f` 会丢弃工作区里所有未提交改动，
 所以：
 
@@ -309,7 +308,7 @@ ok-ww 自带更新会还原 `working` 和 `repo` 中的文件。两种恢复方�
 1. **代码必须能正常启动** —— 这是最强的保护（v1.8.4 修的就是启动崩溃）；
 2. 正常启动时靠「提交 + 钉 tag」防止被校验还原。
 
-想临时回官方基线：`git -C "$env:LOCALAPPDATA/ok-ww/data/apps/ok-ww/repo" checkout official-v3.8.18`。
+想临时回官方基线：`git -C "$env:LOCALAPPDATA/ok-ww/data/apps/ok-ww/repo" checkout official-v3.8.19`。
 
 > 仍会覆盖的情况：官方发新版本后在更新卡片点「安装」；或启动崩溃触发自动修复。
 > 真发生了就重跑 `python restore.py`，它会重新提交并重新钉 tag，账号与任务配置不动。
@@ -321,7 +320,7 @@ config.py                   patched 后的上游 config（任务/标签页注册
 src/                        新增与修改的 ok-ww 源码
   task/MultiAccountDailyTask.py  官方多账号任务 + 云端「保存登录状态/切换账号」按钮（仅云设备显示）
   task/DailyTask.py              每日任务云端适配（活跃度多区域重试、约电台不按 Alt）
-  task/RahaiBlocksTask.py        拉海洛方块（官方 v3.8.18 + 无尽模式/详情页直启 + 云/MuMu 输入分流）
+  task/RahaiBlocksTask.py        拉海洛方块（官方 v3.8.19 + 无尽模式/详情页直启 + 云/MuMu 输入分流）
   task/rahai_blocks.py           走棋算法（官方版本 + 束裁剪与 3 秒墙钟预算）
   task/multi_touch.py            MuMu 双指触控（ADB sendevent ABS_MT_SLOT：一指点旋转按钮 + 一指拖方块）
   cloud_browser.py               按账号切换 Playwright profile 目录（纯 ok-ww 侧，不改框架）
