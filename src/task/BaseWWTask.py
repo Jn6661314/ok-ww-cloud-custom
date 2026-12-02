@@ -306,7 +306,21 @@ class BaseWWTask(BaseTask):
         return super().send_key(key, down_time=down_time, interval=interval, after_sleep=after_sleep)
 
     def send_key_down(self, key, after_sleep=0):
-        """安卓模拟器长按走位: Pynput 按下真实键, 触发键位映射的方向摇杆。"""
+        """安卓模拟器长按走位 / 手机投屏长按技能: 按下后保持到 send_key_up。"""
+        if getattr(self.touch, 'is_phone_mirror', False):
+            # 工坊角色代码用 key_down/key_up 表达"按住这个技能/方向轴"。
+            # 已校准的键在投屏下必须变成"手指按住", 不能走 PC 键盘事件。
+            try:
+                from src import phone_mirror_keymap as keymap
+                if keymap.lookup(key) is not None:
+                    interaction = getattr(self.executor, 'interaction', None)
+                    if interaction is not None:
+                        interaction.send_key_down(key)
+                        if after_sleep > 0:
+                            self.sleep(after_sleep)
+                        return True
+            except Exception as e:
+                logger.debug(f'phone mirror key down failed for {key}: {e}')
         if self._adb_keymap_available():
             # ADBInteraction 没有 send_key_down/up, 不能回落到 super (会 AttributeError)。
             if self._adb_real_key(key, up=False) and after_sleep > 0:
@@ -315,7 +329,19 @@ class BaseWWTask(BaseTask):
         return super().send_key_down(key, after_sleep=after_sleep)
 
     def send_key_up(self, key, after_sleep=0):
-        """安卓模拟器松开走位键: 对应 send_key_down 的 Pynput 抬起。"""
+        """安卓模拟器松开走位键 / 手机投屏松开已校准的键。"""
+        if getattr(self.touch, 'is_phone_mirror', False):
+            try:
+                from src import phone_mirror_keymap as keymap
+                if keymap.lookup(key) is not None:
+                    interaction = getattr(self.executor, 'interaction', None)
+                    if interaction is not None:
+                        interaction.send_key_up(key)
+                        if after_sleep > 0:
+                            self.sleep(after_sleep)
+                        return True
+            except Exception as e:
+                logger.debug(f'phone mirror key up failed for {key}: {e}')
         if self._adb_keymap_available():
             try:
                 parsed = self._parse_pynput_key(key)
@@ -664,10 +690,12 @@ class BaseWWTask(BaseTask):
                              key=key)
 
     def mouse_down(self, x=-1, y=-1, name=None, key="left"):
-        """安卓端(ADB)长按普攻(重击): 点住手游右下角攻击按钮。
+        """长按普攻(重击): 手游里要把攻击按钮上的触点按住, 不是快速点一下。
 
         上游 ADBInteraction 没有 mouse_down, 直接调会抛 AttributeError 中断战斗
-        (v1.5.6)。手游普攻靠点攻击按钮(见本类 click()), 长按同一按钮即重击。
+        (v1.5.6)。以前只认 MuMu 的 nemu 触摸, 手机投屏下没有这个通道就降级成
+        一次普通点击 —— 表现就是"投屏模式不会重击"。现在两种投屏通道都提供
+        真正的按住/松开: 内置引擎发 TOUCH_DOWN, 桌面端按住鼠标左键。
         PC/云游戏仍走上游实现, 行为不变。
         """
         if not self.is_adb():
@@ -680,6 +708,14 @@ class BaseWWTask(BaseTask):
                 x = self.width_of_screen(0.5)
                 y = self.height_of_screen(0.5)
         interaction = getattr(self.executor, 'interaction', None)
+        if getattr(self.touch, 'is_phone_mirror', False):
+            holder = getattr(interaction, 'mouse_down', None)
+            if callable(holder):
+                try:
+                    holder(x, y, name=name, key=key)
+                    return True
+                except Exception as e:
+                    logger.warning(f'phone mirror mouse_down failed: {e}')
         capture = getattr(interaction, 'capture', None)
         nemu_impl = getattr(capture, 'nemu_impl', None)
         if nemu_impl is not None:
@@ -689,17 +725,24 @@ class BaseWWTask(BaseTask):
                 return
             except Exception as e:
                 logger.warning(f'adb mouse_down via nemu failed: {e}')
-        # 兜底: 无 nemu 通道时降级为一次普通点击, 至少保证战斗循环不崩溃中断
+        # 兜底: 无长按通道时降级为一次普通点击, 至少保证战斗循环不崩溃中断
         try:
             self.click(x, y, name=name, key=key)
         except Exception as e:
             logger.warning(f'adb mouse_down fallback click failed: {e}')
 
     def mouse_up(self, name=None, key="left"):
-        """安卓端(ADB)结束长按, 对应 mouse_down 的 nemu 触摸抬起。"""
+        """结束长按: 投屏/ADB 各自松开刚才按住的触点。"""
         if not self.is_adb():
             return super().mouse_up(name=name, key=key)
         interaction = getattr(self.executor, 'interaction', None)
+        if getattr(self.touch, 'is_phone_mirror', False):
+            releaser = getattr(interaction, 'mouse_up', None)
+            if callable(releaser):
+                try:
+                    return releaser(name=name, key=key)
+                except Exception as e:
+                    logger.warning(f'phone mirror mouse_up failed: {e}')
         capture = getattr(interaction, 'capture', None)
         nemu_impl = getattr(capture, 'nemu_impl', None)
         if nemu_impl is not None and getattr(self, '_adb_mouse_down_xy', None):
@@ -1620,6 +1663,88 @@ class BaseWWTask(BaseTask):
                              name='android_char_slot'))
         return canvas, boxes
 
+    def _android_visible_team_portraits(self):
+        """读出当前画面上能看到的队伍头像(槽位顺序同 ANDROID_CHAR_SLOT_CENTER_Y)。"""
+        canvas, boxes = self.android_team_bar_snapshot()
+        if canvas is None or not boxes:
+            return None
+        from src.char.CharFactory import char_names
+        found = []
+        for box in boxes:
+            matched = self.find_best_match_in_box_with_frame(
+                box, char_names, ANDROID_DETECT_THRESHOLD, canvas)
+            found.append(matched.name if matched else None)
+        return tuple(found)
+
+    def android_detect_team_identity_reveal(self):
+        """手机投屏专用: 只显示两个头像时, 点一次键露出第三人并确认当前角色。
+
+        手游队伍栏一次只画两个头像(当前 + 下一个)。先按图像认出这两个, 发一次
+        切人键后再认一次:
+
+          * 两张里**消失**的那个 = 切人前的当前角色;
+          * 两张里**还在**的那个 = 切人后的当前角色;
+          * 新出现的那个 = 之前看不到的第三个队友。
+
+        把三者按"切人后"的槽位拼成完整编队并直接锁定, 同时更新
+        ``_android_current_index`` —— 这一步真的在手机里切了人, 不同步逻辑
+        下标的话后续切人判断会从头算起。识别不出来就返回 None 走老路径,
+        绝不靠猜。PC / MuMu / 云游戏都不走这里。
+        """
+        if not getattr(getattr(self, 'touch', None), 'is_phone_mirror', False):
+            return None
+        if self.android_configured_team() or getattr(self, '_android_team_lock', None):
+            return None
+        if getattr(self, '_android_reveal_done', False):
+            return None
+        self._android_reveal_done = True
+        try:
+            from src import phone_mirror_keymap as keymap
+        except Exception:
+            return None
+        switch_key = next((k for k in ('1', '2') if keymap.lookup(k) is not None), None)
+        if switch_key is None:
+            self.log_warning('手机投屏: 没校准切人键 1/2, 无法用图像确认第三位队友')
+            return None
+
+        before = self._android_visible_team_portraits()
+        if not before:
+            return None
+        seen_before = [name for name in before if name]
+        if len(set(seen_before)) < 2:
+            return None
+        self.send_key(switch_key, after_sleep=0.2)
+        try:
+            self.next_frame()
+        except Exception:
+            pass
+        after = self._android_visible_team_portraits()
+        if not after:
+            return None
+        seen_after = [name for name in after if name]
+        disappeared = [n for n in seen_before if n not in seen_after]
+        appeared = [n for n in seen_after if n not in seen_before]
+        common = [n for n in seen_after if n in seen_before]
+        if len(disappeared) != 1 or len(common) != 1 or not appeared:
+            self.log_debug(f'手机投屏编队图像确认失败: before={before} after={after}')
+            return None
+        identity = list(after)
+        missing = list(disappeared)
+        for i in range(len(identity)):
+            if identity[i] is None and missing:
+                identity[i] = missing.pop(0)
+        if any(name is None for name in identity):
+            return None
+        identity = tuple(identity)
+        self._android_team_lock = identity
+        self._android_team_recheck_at = time.time()
+        self._android_current_index = identity.index(common[0])
+        self._log_android_team_lock(identity, None)
+        self.log_info(f'手机投屏编队图像确认: 按 {switch_key} 后出现 {appeared[0]}, '
+                      f'消失 {disappeared[0]}, 当前 {common[0]} '
+                      f'(槽位 {self._android_current_index})')
+        return identity
+
     def android_detect_team_identity(self):
         """在缩放后的队伍栏画布上识别各槽位角色并投票。
 
@@ -1629,6 +1754,11 @@ class BaseWWTask(BaseTask):
           - 投票锁定由 android_vote_team_identity 把关(连续一致才锁)。
         返回锁定/多数票身份元组(可含 None 槽位), 完全失败返回 None。
         """
+        # 手机投屏队伍栏一次只显示两个头像: 先用"点一次露出第三个"的图像
+        # 确认法拿完整编队和当前角色; 失败再退回普通逐槽识别。
+        revealed = self.android_detect_team_identity_reveal()
+        if revealed:
+            return revealed
         canvas, boxes = self.android_team_bar_snapshot()
         if canvas is None or not boxes:
             return None

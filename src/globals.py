@@ -93,6 +93,14 @@ class Globals:
             return False
         if device_manager is None:
             return False
+        # 选定桌面端就不允许内置引擎继续占着设备槽: 否则刷新时框架会自愈
+        # 再拉内核, 桌面端窗口和内置内核会同时投屏抢画面。
+        try:
+            setter = getattr(device_manager, 'set_phone_mirror_engine', None)
+            if callable(setter):
+                setter(None)
+        except Exception as e:
+            logger.debug(f'phone mirror desktop: 退出内置引擎模式失败({e})')
         # 直接给窗口标题正则, 不依赖「远控/串流窗口」菜单里的 Preset ——
         # 手机投屏已经是独立的一项设置, 不该再去别的菜单里选一次。
         try:

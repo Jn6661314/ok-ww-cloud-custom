@@ -148,11 +148,18 @@ def show_preview(engine, parent=None):
         except Exception:
             continue
     # 内核还没跑就顺手拉起来: 用户点「预览画面」时多半还没启动过它。
+    # 桌面端模式例外: 那边根本没有内核, 拉起来只会和 NectarLink 桌面端抢画面。
     try:
-        if engine is not None and engine.port is None and not engine.running:
-            engine.start()
-    except Exception as e:
-        logger.debug(f'手机投屏: 启动内核失败({e})')
+        from src.phone_mirror_frames import is_desktop_mode
+        desktop = is_desktop_mode()
+    except Exception:
+        desktop = False
+    if not desktop:
+        try:
+            if engine is not None and engine.port is None and not engine.running:
+                engine.start()
+        except Exception as e:
+            logger.debug(f'手机投屏: 启动内核失败({e})')
     try:
         window_class = _build_window_class()
         window = window_class(engine, parent)

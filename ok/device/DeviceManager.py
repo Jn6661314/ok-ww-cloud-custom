@@ -568,15 +568,35 @@ class DeviceManager:
                                                                    else self.config.get('selected_hwnd'),
                                                                    top_hwnd_class=self.windows_capture_config.get('top_hwnd_class'))
             if self.stream_window_mode and not hwnd:
-                # 远控窗口还没打开: 不建"未连接"的占位设备, 让启动流程去等窗口出现,
-                # 而不是走进"启动游戏"分支误报"游戏路径不存在"。
+                if self.phone_mirror_mode:
+                    # 桌面端投屏要像云鸣潮浏览器那样"常驻": 窗口暂时没开也要在
+                    # 设备下拉里看得到同一个条目, 否则刷新后 preferred 丢失、
+                    # imei 跟着 hwnd 变, 用户会觉得"exe 设备不见了"。
+                    imei = 'pc_phone_mirror_desktop'
+                    pc_device = {
+                        "address": "", "imei": imei, "device": "windows",
+                        "model": "", "nick": "NectarLink 手机投屏(桌面端)",
+                        "width": 0, "height": 0, "hwnd": "NectarLink 手机投屏",
+                        "capture": "windows", "connected": False,
+                        "full_path": self.config.get('pc_full_path') or "",
+                        "real_hwnd": 0, "exe": None,
+                        "phone_mirror": True, "desktop_exe": True,
+                    }
+                    self._replace_pc_devices({imei: pc_device})
+                    return None
+                # 其它远控窗口还没打开: 不建"未连接"的占位设备, 让启动流程去等
+                # 窗口出现, 而不是走进"启动游戏"分支误报"游戏路径不存在"。
                 self._replace_pc_devices({})
                 return None
             exe_list = exe_filter
             if isinstance(exe_list, str):
                 exe_list = [exe_list]
             nick = name or (exe_list[0] if exe_list else "PC")
-            imei = f"pc_{hwnd}" if hwnd else "pc"
+            # 桌面端投屏用固定 imei(和云鸣潮的 'browser' 一样常驻), 不能跟着
+            # hwnd 变 —— NectarLink 重启后 hwnd 会换, 设备下拉里就成了另一个设备。
+            imei = ('pc_phone_mirror_desktop'
+                    if self.phone_mirror_mode and self.stream_window_mode
+                    else (f"pc_{hwnd}" if hwnd else "pc"))
             pc_device = {"address": "", "imei": imei, "device": "windows",
                          "model": "", "nick": nick, "width": width,
                          "height": height,
@@ -589,6 +609,8 @@ class DeviceManager:
             if self.phone_mirror_mode:
                 # 手机投屏: 窗口里是安卓手机画面, 任务侧按安卓端处理(编队识别/切人等)。
                 pc_device["phone_mirror"] = True
+                if self.stream_window_mode and not getattr(self, 'phone_mirror_engine_mode', False):
+                    pc_device["desktop_exe"] = True
             logger.info(f'update_pc_device pc_device: {pc_device}')
             if full_path and full_path != self.config.get('pc_full_path'):
                 logger.info(f'start update_pc_device pc_full_path {full_path}')
@@ -629,7 +651,11 @@ class DeviceManager:
         candidates = [d for d in self.device_dict.values() if d.get('phone_mirror')]
         if not candidates:
             return
-        chosen = next((d for d in candidates if d.get('imei') == 'pc_phone_mirror'), candidates[0])
+        # 两种投屏模式各有自己的常驻 imei; 选错那个 preferred 会让任务在
+        # 桌面端模式下走到内置引擎的伪设备(或反过来)。
+        wanted = ('pc_phone_mirror' if getattr(self, 'phone_mirror_engine_mode', False)
+                  else 'pc_phone_mirror_desktop')
+        chosen = next((d for d in candidates if d.get('imei') == wanted), candidates[0])
         imei = chosen.get('imei')
         if imei and self.config.get('preferred') != imei:
             logger.info(f'手机投屏: 设备列表刷新, preferred 改为 {imei}')

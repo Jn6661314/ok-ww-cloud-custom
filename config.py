@@ -23,6 +23,36 @@ except Exception as e:  # 迁移失败不该挡住启动
     logger.warning(f'迁移手机投屏配置失败: {e}')
 
 
+def _phone_mirror_mode():
+    """当前「手机投屏」菜单里选的模式; 读不到时按内置引擎处理。"""
+    try:
+        from ok import og
+        config = getattr(og, 'global_config', None)
+        if config is None:
+            manager = getattr(og, 'device_manager', None)
+            config = getattr(manager, 'global_config', None)
+        if config is not None:
+            option = config.get_config('手机投屏')
+            if isinstance(option, dict) and option.get('模式'):
+                return str(option['模式']).strip()
+    except Exception as e:
+        logger.debug(f'读手机投屏模式失败: {e}')
+    return MODE_ENGINE
+
+
+def _engine_button_allowed(action):
+    """内置引擎按钮只在「内置引擎」模式下生效。
+
+    桌面端模式根本不用这个内核; 以前点「预览画面」/「启动投屏内核」照样把它
+    拉起来, 和 NectarLink 桌面端抢同一个手机画面, 两边都点不准。
+    """
+    mode = _phone_mirror_mode()
+    if mode != MODE_ENGINE:
+        logger.warning(f'手机投屏当前是「{mode}」模式, 不启动内置投屏内核({action})')
+        return False
+    return True
+
+
 def _open_phone_mirror_apk():
     """「下载手机端」按钮的回调: 打开网盘地址。"""
     return open_android_mirror_apk()
@@ -30,6 +60,8 @@ def _open_phone_mirror_apk():
 
 def _open_phone_mirror_pairing():
     """「配对手机」按钮: 打开配对窗口, 手机扫码即可。"""
+    if not _engine_button_allowed('配对手机'):
+        return False
     try:
         from src.phone_mirror_engine import get_engine
         from src.phone_mirror_pairing import open_pairing_dialog
@@ -49,6 +81,8 @@ def _open_phone_mirror_pairing():
 
 def _start_phone_mirror_engine():
     """「启动投屏内核」按钮: 立刻把内核跑起来(手机上点允许即可出画面)。"""
+    if not _engine_button_allowed('启动投屏内核'):
+        return False
     try:
         from src.phone_mirror_engine import get_engine
     except Exception as e:
@@ -74,6 +108,21 @@ def _stop_phone_mirror_engine():
         logger.error(f'手机投屏: 停止内核失败({e})')
         return False
     stop_engine()
+    # 只停进程还不够: 设备管理器若还留在引擎模式, 下一次刷新会自愈再把内核
+    # 拉起来, 桌面端模式和内置引擎就会同时抢画面。这里把设备模式也切回去。
+    try:
+        from ok import og
+        manager = getattr(og, 'device_manager', None)
+        if manager is not None:
+            setter = getattr(manager, 'set_phone_mirror_engine', None)
+            if callable(setter):
+                setter(None)
+            if _phone_mirror_mode() == MODE_DESKTOP:
+                from src.phone_mirror import NECTARLINK_WINDOW_PATTERN
+                from src.stream_window import apply_stream_window
+                apply_stream_window(None, manager, title=NECTARLINK_WINDOW_PATTERN, phone=True)
+    except Exception as e:
+        logger.warning(f'手机投屏: 停内核后恢复设备模式失败({e})')
     logger.info('手机投屏: 内核已停止, 投屏已关闭(再投屏需点「启动投屏内核」或重启 ok-ww)。')
     return True
 
@@ -95,6 +144,8 @@ def _open_phone_mirror_keymap():
 
 def _open_phone_mirror_preview():
     """「预览画面」按钮: 在电脑上开个小窗口显示手机画面。"""
+    if not _engine_button_allowed('预览画面'):
+        return False
     try:
         from src.phone_mirror_engine import get_engine
         from src.phone_mirror_preview import show_preview

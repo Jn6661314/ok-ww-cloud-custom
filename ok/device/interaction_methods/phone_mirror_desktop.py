@@ -56,43 +56,68 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
                 return (width, height)
         return None
 
+    def __init__(self, capture, hwnd_window):
+        super().__init__(capture, hwnd_window)
+        self._held_key = None
+        self._held = None
+
     def _ratio_offset(self):
         ox, oy = keymap.load_offset()
         return (float(ox), float(oy))
 
-    def click_ratio(self, x_ratio, y_ratio, down_time=0.05):
-        """按校准画面的比例在投屏窗口里点一下(含整体偏移)。"""
+    def _ensure_foreground(self):
+        """Pynput 只能操作前台窗口; 前后台点击必须走同一套坐标换算。
+
+        以前只有 send_key 走键位表时会把 NectarLink 窗口提到前面, 识图后的
+        click() 没有 —— 任务在后台时鼠标点到了别的窗口, 表现就是"点不准"。
+        所有输入入口统一先提窗, 前台/后台拿到的是同一张画面和同一套坐标。
+        """
+        window = getattr(self, 'hwnd_window', None)
+        bring = getattr(window, 'bring_to_front', None) if window is not None else None
+        if callable(bring):
+            bring()
+        if not self.clickable():
+            logger.info('桌面投屏: 窗口不在前台, 这次输入已跳过')
+            return False
+        return True
+
+    def _abs_point(self, x_ratio, y_ratio):
+        """校准画面比例 -> 屏幕绝对坐标(含整体偏移/裁剪/归一化还原)。"""
         ox, oy = self._ratio_offset()
         x_ratio = min(1.0, max(0.0, float(x_ratio) + ox))
         y_ratio = min(1.0, max(0.0, float(y_ratio) + oy))
         size = self._frame_size()
         if size is None:
             logger.warning('桌面投屏: 还没有画面尺寸, 忽略这次按键点击')
-            return False
-        window = getattr(self, 'hwnd_window', None)
-        bring = getattr(window, 'bring_to_front', None) if window is not None else None
-        if callable(bring):
-            bring()
-        if not self.clickable():
-            logger.info('桌面投屏: 窗口不在前台, 这次按键点击已跳过')
-            return False
-        frame_x = max(0, min(size[0] - 1, int(round(float(x_ratio) * size[0]))))
-        frame_y = max(0, min(size[1] - 1, int(round(float(y_ratio) * size[1]))))
+            return None, None, None, None
+        frame_x = max(0, min(size[0] - 1, int(round(x_ratio * size[0]))))
+        frame_y = max(0, min(size[1] - 1, int(round(y_ratio * size[1]))))
         abs_x, abs_y = self.capture.get_abs_cords(frame_x, frame_y)
+        return x_ratio, y_ratio, (frame_x, frame_y), (abs_x, abs_y)
+
+    def click_ratio(self, x_ratio, y_ratio, down_time=0.05):
+        """按校准画面的比例在投屏窗口里点一下(含整体偏移)。"""
+        if not self._ensure_foreground():
+            return False
+        x_ratio, y_ratio, frame, point = self._abs_point(x_ratio, y_ratio)
+        if point is None:
+            return False
         from pynput import mouse
         controller = mouse.Controller()
-        controller.position = (abs_x, abs_y)
+        controller.position = point
         time.sleep(0.02)
         controller.press(mouse.Button.left)
         time.sleep(down_time)
         controller.release(mouse.Button.left)
         logger.debug(f'桌面投屏: 键位点击 比例=({x_ratio:.3f},{y_ratio:.3f}) '
-                     f'帧=({frame_x},{frame_y}) 屏幕=({abs_x},{abs_y})')
+                     f'帧={frame} 屏幕={point}')
         return True
 
     def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.01,
               move=False, key="left"):
-        """普通点击也要吃整体偏移(键位表以外的识图点击同样会偏)。"""
+        """普通点击也要吃整体偏移, 并且和键位点击一样先提窗。"""
+        if not self._ensure_foreground():
+            return False
         if x != -1 and y != -1:
             ox, oy = self._ratio_offset()
             size = self._frame_size()
@@ -102,9 +127,86 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         return super().click(x, y, move_back=move_back, name=name,
                              down_time=down_time, move=move, key=key)
 
+    def mouse_down(self, x=-1, y=-1, name=None, key="left"):
+        """按住手机画面上的触点(重击/长按技能), 直到 mouse_up 才松开。"""
+        if not self._ensure_foreground():
+            return False
+        from pynput import mouse
+        controller = mouse.Controller()
+        if x == -1 or y == -1:
+            size = self._frame_size()
+            if size is None:
+                return False
+            x, y = size[0] / 2.0, size[1] / 2.0
+        ox, oy = self._ratio_offset()
+        size = self._frame_size()
+        if size is not None:
+            x += ox * size[0]
+            y += oy * size[1]
+        abs_x, abs_y = self.capture.get_abs_cords(x, y)
+        controller.position = (abs_x, abs_y)
+        time.sleep(0.02)
+        button = self.get_mouse_button(key)
+        controller.press(button)
+        self._held = (button, (abs_x, abs_y))
+        return True
+
+    def mouse_up(self, name=None, key="left"):
+        held = self._held
+        self._held = None
+        if held is None:
+            return False
+        from pynput import mouse
+        mouse.Controller().release(held[0])
+        return True
+
     def send_key(self, key, down_time=0.02):
         """命键位表就点屏幕, 没命中才发真实键盘事件。"""
         point = keymap.lookup(key)
         if point is not None:
             return self.click_ratio(point[0], point[1], down_time=max(down_time, 0.02))
+        if not self._ensure_foreground():
+            return False
         return super().send_key(key, down_time=down_time)
+
+    def send_key_down(self, key):
+        """工坊角色代码里的长按技能/方向轴: 按住已校准的触点。"""
+        point = keymap.lookup(key)
+        if point is None:
+            if not self._ensure_foreground():
+                return False
+            return super().send_key_down(key)
+        if not self._ensure_foreground():
+            return False
+        ox, oy = self._ratio_offset()
+        x_ratio = min(1.0, max(0.0, float(point[0]) + ox))
+        y_ratio = min(1.0, max(0.0, float(point[1]) + oy))
+        size = self._frame_size()
+        if size is None:
+            return False
+        abs_x, abs_y = self.capture.get_abs_cords(
+            int(round(x_ratio * size[0])), int(round(y_ratio * size[1])))
+        from pynput import mouse
+        controller = mouse.Controller()
+        controller.position = (abs_x, abs_y)
+        time.sleep(0.02)
+        controller.press(mouse.Button.left)
+        self._held_key = key
+        return True
+
+    def send_key_up(self, key):
+        if self._held_key != key:
+            if not self._ensure_foreground():
+                return False
+            return super().send_key_up(key)
+        self._held_key = None
+        from pynput import mouse
+        mouse.Controller().release(mouse.Button.left)
+        return True
+
+    def on_destroy(self):
+        if self._held is not None:
+            self.mouse_up()
+        if self._held_key is not None:
+            key, self._held_key = self._held_key, None
+            self.send_key_up(key)

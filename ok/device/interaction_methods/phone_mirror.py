@@ -34,6 +34,10 @@ class PhoneMirrorInteraction(BaseInteraction):
 
     def __init__(self, capture):
         super().__init__(capture)
+        # 正在按住的触点。手游的重击/持续技能是把同一个触点按住一段时间,
+        # 用一次 click(按下+立刻抬起)代替永远不会触发重击。
+        self._held_point = None
+        self._held_keys = {}
 
     # ------------------------------------------------------------------
     # 指针
@@ -81,6 +85,27 @@ class PhoneMirrorInteraction(BaseInteraction):
         self.capture.send_touch(TOUCH_UP, *point)
         return True
 
+    def mouse_down(self, x=-1, y=-1, name=None, key="left"):
+        """按住一个触点(手游重击/长按技能), 直到 mouse_up 才抬起。"""
+        if x == -1 or y == -1:
+            size = self._frame_size()
+            if size is None:
+                return False
+            x, y = size[0] / 2.0, size[1] / 2.0
+        point = self._point(x, y)
+        if point is None:
+            return False
+        self._held_point = point
+        return self.capture.send_touch(TOUCH_DOWN, *point)
+
+    def mouse_up(self, name=None, key="left"):
+        """松开 mouse_down 按住的触点。"""
+        point = self._held_point
+        self._held_point = None
+        if point is None:
+            return False
+        return self.capture.send_touch(TOUCH_UP, *point)
+
     def move(self, x, y):
         point = self._point(x, y)
         if point is None:
@@ -111,6 +136,21 @@ class PhoneMirrorInteraction(BaseInteraction):
     # 按键
     # ------------------------------------------------------------------
 
+    def _key_point(self, key):
+        """键位表里的键 -> 手机整屏比例; 没校准的键返回 None。"""
+        point = keymap.lookup(key)
+        if point is None:
+            return None
+        # 校准画面比例 -> 手机整屏比例。以前少了这一步, 键位触点整体偏移;
+        # 裁剪框偏得越多, 水平方向偏得越明显(v1.8.32 修)。
+        point = keymap.apply_offset(point)
+        to_ratio = getattr(self.capture, 'normalize_ratio', None)
+        if callable(to_ratio):
+            normalized = to_ratio(point[0], point[1])
+            if normalized is not None:
+                point = normalized
+        return point
+
     def send_key(self, key, down_time=0.02):
         """按键: 有键位映射就发触点, 没有才退回手机按键事件。
 
@@ -122,16 +162,8 @@ class PhoneMirrorInteraction(BaseInteraction):
         白按, 也可能先把异常抛出来挡住后面的触点。语义键(f2 / f_break /
         battle_pass)在 ADB_KEY_MAP 里根本没有对应键码, 更不能交给它。
         """
-        point = keymap.lookup(key)
+        point = self._key_point(key)
         if point is not None:
-            # 校准画面比例 -> 手机整屏比例。以前少了这一步, 键位触点整体偏移;
-            # 裁剪框偏得越多, 水平方向偏得越明显(v1.8.32 修)。
-            point = keymap.apply_offset(point)
-            to_ratio = getattr(self.capture, 'normalize_ratio', None)
-            if callable(to_ratio):
-                normalized = to_ratio(point[0], point[1])
-                if normalized is not None:
-                    point = normalized
             # 用和点击一样的手法: 按下 -> 停一下 -> 抬起, 太短会被游戏吞掉。
             self.capture.send_touch(TOUCH_DOWN, *point)
             time.sleep(max(down_time, 0.02))
@@ -141,6 +173,33 @@ class PhoneMirrorInteraction(BaseInteraction):
             logger.debug(f'手机投屏: 键 {key} 既没映射也没对应的手机按键, 已忽略')
             return False
         return True
+
+    def send_key_down(self, key):
+        """按住已校准的键(工坊角色代码里的长按技能/方向轴), 直到 send_key_up。
+
+        框架基类这两个方法是空的, 所以以前工坊代码里 ``key_down/key_up``
+        在真机投屏下什么都不会发生 —— 表现就是"技能轴不生效"。
+        """
+        point = self._key_point(key)
+        if point is None:
+            return super().send_key_down(key)
+        self._held_keys[key] = point
+        return self.capture.send_touch(TOUCH_DOWN, *point)
+
+    def send_key_up(self, key):
+        point = self._held_keys.pop(key, None)
+        if point is None:
+            return super().send_key_up(key)
+        return self.capture.send_touch(TOUCH_UP, *point)
+
+    def on_destroy(self):
+        # 任务异常中断时别把手指"留在屏幕上", 否则下一个任务全是乱点。
+        point = self._held_point
+        self._held_point = None
+        if point is not None:
+            self.capture.send_touch(TOUCH_UP, *point)
+        for key in list(self._held_keys):
+            self.send_key_up(key)
 
     def back(self):
         self.send_key('esc')
