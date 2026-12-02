@@ -1,6 +1,7 @@
 import math
 import re
 import time
+import unicodedata
 from datetime import datetime, timedelta
 from typing import List
 
@@ -78,6 +79,19 @@ ANDROID_BOOK_TAB_FEATURES = ('gray_book_quest', 'gray_book_boss', 'gray_book_wee
 # 绝不能发 3 键 —— 模拟器键位映射里没有绑定, 发了等于没按,
 # 切到 3 号位就会永远失败并在 10 秒后中断战斗。
 ANDROID_SWITCH_KEYS = ('1', '2')
+# ---- 云鸣潮任务栏进度 OCR (v1.8.35) -------------------------------------
+# 左侧任务追踪栏会显示「清理残象 2/3」「无音区挑战 1/3」这类进度。
+# 云游戏血条/锁定图标在切波次时会短暂消失, 仅靠它们判断"打完了"会提前
+# 走向奖励, 宝箱没刷新 -> walk_to_treasure 30 秒超时 -> 日常任务中断。
+# 这里把任务栏的 n/m 当作"这一场到底打没打完"的权威判据; 只在浏览器端
+# 使用, 且 1 秒内复用结果, 避免战斗每帧跑 OCR。
+TASK_PROGRESS_BOX = (0.01, 0.10, 0.32, 0.50)
+TASK_PROGRESS_RE = re.compile(r'(?<!\d)(\d{1,2})\s*[/／]\s*(\d{1,2})(?!\d)')
+TASK_PROGRESS_HINT_RE = re.compile(
+    r'残象|殘象|残响|殘響|无音区|無音區|挑战|挑戰|清理|净化|淨化|Tacet|Discord', re.I)
+TASK_PROGRESS_TTL = 1.0
+# 云鸣潮找不到宝箱时最多续打几轮; 仍找不到就交回上层自恢复, 不让异常炸掉日常。
+CLOUD_TREASURE_RETRIES = 3
 # ---- 安卓编队锁定 (v1.5.13) --------------------------------------------
 # 手游右上角队伍栏是圆形头像, 直径约 110px@1920x1080, 是 PC 端头像(约 64px)
 # 的 1.7 倍。PC 头像模板(char_*)固定尺度直接匹配必然弱匹配 —— 实测同一队
@@ -942,15 +956,82 @@ class BaseWWTask(BaseTask):
                                           threshold=0.6)
         return bool(dialog_3_dots)
 
-    def walk_to_treasure(self, send_f=True, raise_if_not_found=True):
+    def get_task_progress(self, force=False):
+        """读云鸣潮左侧任务栏的「清理残象 2/3」进度, 返回 (当前, 总数)。
+
+        读不到返回 None —— 不猜。只在浏览器端启用, 且 1 秒内复用结果,
+        避免战斗每帧都跑 OCR。PC / 安卓端完全不走这条路径。
+        """
+        if not self.is_browser():
+            return None
+        now = time.monotonic()
+        if not force and now - getattr(self, '_task_progress_checked_at', 0) < TASK_PROGRESS_TTL:
+            return getattr(self, '_task_progress', None)
+        self._task_progress_checked_at = now
+        texts = []
+        try:
+            box = self.box_of_screen(*TASK_PROGRESS_BOX, name='task_progress_box')
+            items = self.ocr(box=box) or []
+        except Exception as error:  # OCR 失败就退回原有的血条/计时器判据
+            self.log_debug(f'task progress ocr failed: {error}')
+            items = []
+        for item in items:
+            name = getattr(item, 'name', None)
+            if name:
+                texts.append(unicodedata.normalize('NFKC', str(name)).strip())
+        hinted = [text for text in texts if TASK_PROGRESS_HINT_RE.search(text)]
+        result = None
+        # 优先取「清理残象 2/3」这种同一行带关键词的; 关键词和 n/m 分行时也兼容。
+        for text in hinted:
+            if match := TASK_PROGRESS_RE.search(text):
+                result = (int(match[1]), int(match[2]))
+                break
+        if result is None and hinted:
+            for text in texts:
+                if match := TASK_PROGRESS_RE.search(text):
+                    result = (int(match[1]), int(match[2]))
+                    break
+        self._task_progress = result
+        return result
+
+    def task_progress_incomplete(self, force=False):
+        """只有明确读到「当前 < 总数」才算任务没打完; 读不到不干预。"""
+        progress = self.get_task_progress(force=force)
+        return bool(progress and progress[0] < progress[1])
+
+    def walk_to_treasure(self, send_f=True, raise_if_not_found=True, _cloud_retries=0):
         self.log_info(self.tr('start walk_to_treasure'))
         found = False
+        if (self.is_browser() and _cloud_retries < CLOUD_TREASURE_RETRIES
+                and self.task_progress_incomplete(force=True)):
+            # 云鸣潮切波次时血条/锁定会短暂消失, 旧逻辑会误判脱战并直奔奖励;
+            # 任务栏还写着 1/3 就说明这一场没打完, 先把残象清完再找宝箱。
+            progress = self.get_task_progress(force=True)
+            self.log_warning(self.tr('云鸣潮任务进度未完成({cur}/{total})，先续打残象再找宝箱')
+                             .format(cur=progress[0], total=progress[1]))
+            self.combat_once(target=True, wait_combat_time=20, raise_if_not_found=False)
+            return self.walk_to_treasure(send_f=send_f,
+                                         raise_if_not_found=raise_if_not_found,
+                                         _cloud_retries=_cloud_retries + 1)
         try:
             found = bool(self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_claim_text))
             if not found:
                 found = bool(self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_text))
         except WaitFailedException:
             found = False
+            if self.is_browser():
+                progress = self.get_task_progress(force=True)
+                pending = bool(progress and progress[0] < progress[1])
+                still_fighting = bool(self.wait_combat(target=True, time_out=5, raise_if_not_found=False))
+                if (pending or still_fighting) and _cloud_retries < CLOUD_TREASURE_RETRIES:
+                    self.log_warning(self.tr('云鸣潮宝箱未出现但挑战仍在进行，续打后重新找宝箱'))
+                    self.combat_once(target=True, wait_combat_time=20, raise_if_not_found=False)
+                    return self.walk_to_treasure(send_f=send_f,
+                                                 raise_if_not_found=raise_if_not_found,
+                                                 _cloud_retries=_cloud_retries + 1)
+                # 交给上层 pick_f / has_claim_stamina 自恢复, 不再让 WaitFailedException 炸掉日常任务。
+                self.log_warning(self.tr('walk_to_treasure: 云鸣潮宝箱未出现, 交回上层处理'))
+                return False
             if not self.is_adb():
                 raise
         if not found and self.is_adb():
