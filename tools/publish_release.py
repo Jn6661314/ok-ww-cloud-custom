@@ -28,6 +28,7 @@ RELEASES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 
 # git tag -> (release 标题, 目标 commit)
 PLAN = [
+    ('v1.8.35', 'v1.8.35 · 云鸣潮任务栏 OCR 防日常卡死 + 手机投屏输入/设备一致性 / Cloud quest progress OCR, unified mirror input and desktop device', 'HEAD'),
     ('v1.8.34', 'v1.8.34 · 修复云鸣潮「任务标记还在、自动战斗却停了」 / Fix cloud combat stopping while the quest marker is still there', 'HEAD'),
     ('v1.8.33', 'v1.8.33 · 手机投屏用上手动编队 + 内置端跟手度优化 + 设备列表秒出 / Manual team setup for mirroring, lower built-in latency, instant device list', 'HEAD'),
     ('v1.8.32', 'v1.8.32 · 修投屏触点偏移 + 偏移校准/持久化 + 桌面端校准画面 + 工坊离线包 + 每日任务三处崩溃 / Mirror touch offset, calibration and persistence, desktop preview, offline workshop archives, three Daily Task crashes fixed', 'HEAD'),
@@ -99,6 +100,9 @@ PLAN = [
 # tag -> [(本地文件, 附件显示名)]; 只在发布时上传, 同名附件已存在会先删后传(幂等)。
 # 路径相对仓库根目录, 允许 ../ 指到仓库外(成品包不放进 git)。
 ASSETS = {
+    'v1.8.35': [
+        ('../_pkg/ok-ww-custom-v1.8.35-full.7z', 'ok-ww-custom-v1.8.35-full.7z'),
+    ],
     'v1.8.34': [
         ('../_pkg/ok-ww-custom-v1.8.34-full.7z', 'ok-ww-custom-v1.8.34-full.7z'),
     ],
