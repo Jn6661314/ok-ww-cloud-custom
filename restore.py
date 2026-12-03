@@ -122,6 +122,9 @@ RELATIVE_FILES = [
     # - keys: ADB 键位映射（esc->返回、F1-F12、A-Z、0-9、反引号）
     # - window / windows_graphics: WGC 在 Win10 2004+ 可用、去黄色边框
     'ok/device/DeviceManager.py',
+    # 设备下拉用 imei 绑定选项: 后台刷新重排列表后点「云游戏」不会再按旧下标
+    # 误选成投屏窗口, 导致云游戏刚启动就被切回手机投屏。
+    'ok/ui/qt/shell/connection.py',
     'ok/device/capture_methods/nemu_ipc.py',
     'ok/device/capture_methods/windows_graphics.py',
     'ok/device/interaction_methods/keys.py',

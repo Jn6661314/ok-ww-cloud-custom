@@ -699,6 +699,12 @@ class DeviceManager:
         preferred = self.get_preferred_device()
         if preferred is not None and preferred.get('phone_mirror'):
             return
+        # 用户明确切到云游戏后, 后台刷新不能再把他拉回投屏窗口:
+        # 打开下拉选「云游戏」→ device_manager.start() → do_refresh() 这条链路
+        # 曾经把 preferred 改回 pc_*, 浏览器刚起来就被关掉, 表现为切不到云游戏。
+        if preferred is not None and preferred.get('device') == 'browser':
+            logger.info('手机投屏: 当前设备是云游戏, 刷新不改回投屏设备。')
+            return
         candidates = [d for d in self.device_dict.values() if d.get('phone_mirror')]
         if not candidates:
             return
