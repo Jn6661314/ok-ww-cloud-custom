@@ -1165,6 +1165,56 @@ class BaseWWTask(BaseTask):
             self.sleep(0.5)
         return success
 
+    # ---- 云鸣潮无音区退出容错 (v1.8.37) -------------------------------------
+    # 日志 2026-12-03 08:35/08:39: 云端会话已经停在无音区里, 按 Esc 后只等 1 秒
+    # 就找对话框按钮, 云游戏延迟下必抛 CannotFindException -> 日常任务直接停止。
+    # 这里给弹窗多帧重试机会; 仍找不到时"退不出去"交回上层重试, 绝不抛异常。
+    CLOUD_DIALOG_RETRIES = 6
+    CLOUD_DIALOG_RETRY_SLEEP = 0.7
+
+    def _cloud_find_dialog_button(self, names):
+        """云鸣潮弹窗按钮多帧重试; 找不到返回 None, 不抛异常。"""
+        for attempt in range(self.CLOUD_DIALOG_RETRIES):
+            try:
+                for name in names:
+                    button = self.find_one(name)
+                    if button:
+                        return button
+            except Exception as error:  # 截图/识别抖动不能中断恢复
+                self.log_debug(f'cloud dialog find failed: {error}')
+            if attempt + 1 < self.CLOUD_DIALOG_RETRIES:
+                self.sleep(self.CLOUD_DIALOG_RETRY_SLEEP)
+                try:
+                    self.next_frame()
+                except Exception:
+                    pass
+        return None
+
+    def cloud_exit_realm(self, send_esc=True):
+        """云鸣潮从战斗副本安全退出; 返回是否已不在副本。
+
+        PC / 安卓端仍走原来的 esc_world_confirm 语义, 只有云游戏浏览器端
+        使用重试 + 不抛异常的版本。
+        """
+        if not self.is_browser():
+            self.esc_world_confirm(send_esc=send_esc)
+            return True
+        if not self.in_realm():
+            return True
+        if send_esc:
+            self.send_key('esc', after_sleep=0.5)
+        button = self._cloud_find_dialog_button([
+            Labels.confirm_btn_hcenter_vcenter,
+            Labels.confirm_btn_highlight_hcenter_vcenter,
+            'gray_confirm_exit_button',
+        ])
+        if button:
+            self.click(button, after_sleep=1)
+        else:
+            self.log_debug('cloud_exit_realm: no confirm button after retries')
+        self.wait_in_team_and_world(time_out=10, raise_if_not_found=False)
+        return not self.in_realm()
+
     def esc_world_confirm(self, send_esc=True):
         if send_esc:
             self.send_key('esc', after_sleep=1)
@@ -1182,6 +1232,23 @@ class BaseWWTask(BaseTask):
         return confirm
 
     def esc_cancel(self, send_esc=True):
+        if self.is_browser():
+            # farm_tacet 找不到宝箱时会走到这里"取消挑战"。云鸣潮里弹窗出现得慢,
+            # 旧代码 1 秒后抛 CannotFindException, 直接炸掉整个日常任务。
+            if send_esc:
+                self.send_key('esc', after_sleep=0.5)
+            cancel = self._cloud_find_dialog_button([
+                Labels.cancel_button_hcenter_vcenter,
+                Labels.cancel_button_highlight_hcenter_vcenter,
+            ])
+            if cancel:
+                self.click(cancel, after_sleep=1)
+            else:
+                self.log_debug('esc_cancel: no cancel button after retries')
+            self.wait_in_team_and_world(time_out=20, raise_if_not_found=False)
+            if self.in_realm() and not self.cloud_exit_realm(send_esc=False):
+                self.log_warning(self.tr('云鸣潮取消挑战后仍在副本，稍后重试'))
+            return
         if send_esc:
             self.send_key('esc', after_sleep=1)
         self.click_dialog_left_button()
@@ -1224,7 +1291,14 @@ class BaseWWTask(BaseTask):
         if self.in_team_and_world():
             self.logged_in = True
             if self.in_realm():
-                self.esc_world_confirm()
+                if self.is_browser():
+                    # 重启后云端会话可能仍在无音区里: 旧 esc_world_confirm() 只等 1 秒
+                    # 就找确认按钮, 延迟下抛 CannotFindException 让 DailyTask 直接停止。
+                    # 多帧重试仍退不出去就返回 False, 让 ensure_main 继续等/上层自恢复。
+                    if not self.cloud_exit_realm():
+                        return False
+                else:
+                    self.esc_world_confirm()
             return True
         if self.wait_login() or self.login_screen_visible:
             return False
