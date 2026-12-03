@@ -21,9 +21,9 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 
 | 版本 | 摘要 |
 | --- | --- |
+| [v1.8.37](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.37) | **修云游戏切换与无音区卡死**：选「云游戏」后不再被投屏刷新按旧下标切回；人在无音区里按 Esc 弹窗多帧重试，找不到不再抛异常炸掉日常，退不出去交回上层自恢复。全量 602 + 236 项通过，未做实机验证 |
 | [v1.8.36](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.36) | **合入官方 v3.8.19 基线**：复活后继续刷声骸、活跃度 >100、多账号账号面板、月卡/邮件弹窗识别等；保留全部投屏/云鸣潮定制改动，并修上游帧尺寸上报导致的投屏抓屏报错。全量测试 586 + 236 项通过，未做实机验证 |
 | [v1.8.35](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.35) | **云鸣潮任务栏进度 OCR 防日常卡死**：任务没打完不再提前找宝箱，宝箱超时有上限续打、最终不再抛异常炸掉 DailyTask；**手机投屏两种通道补真长按**（重击/工坊技能轴）、桌面端模式不再启动内置内核抢画面、前后台输入统一提窗与坐标、exe 设备常驻、队伍只显示两个头像时点一次切人确认第三人。585 项测试通过 |
-| [v1.8.34](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.34) | **修云鸣潮目标标记还在却提前停打**：大招动画结束那一帧用旧计时器判脱战、云游戏重锁失败绕过宽限窗口，两处都改为给足窗口；新增 9 项回归，全量 562 项通过 |
 | 更早版本 | 见 [`CHANGES.md`](CHANGES.md) 或 [Releases](https://github.com/Jn6661314/ok-ww-cloud-custom/releases) |
 
 # ok-wuthering-waves 云鸣潮定制补丁
