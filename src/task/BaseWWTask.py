@@ -88,6 +88,9 @@ ANDROID_SWITCH_KEYS = ('1', '2')
 # 这里把任务栏的 n/m 当作"这一场到底打没打完"的权威判据; 只在浏览器端
 # 使用, 且 1 秒内复用结果, 避免战斗每帧跑 OCR。
 TASK_PROGRESS_BOX = (0.01, 0.10, 0.32, 0.50)
+# 手机投屏任务栏: NectarLink 画面可能带裁剪/黑边, 左侧任务区比云游戏更靠上,
+# 用更宽的范围覆盖; 读不到 n/m 时 get_task_progress 返回 None, 不会误判。
+PHONE_MIRROR_TASK_PROGRESS_BOX = (0.0, 0.06, 0.42, 0.62)
 TASK_PROGRESS_RE = re.compile(r'(?<!\d)(\d{1,2})\s*[/／]\s*(\d{1,2})(?!\d)')
 TASK_PROGRESS_HINT_RE = re.compile(
     r'残象|殘象|残响|殘響|无音区|無音區|挑战|挑戰|清理|净化|淨化|Tacet|Discord', re.I)
@@ -1023,12 +1026,15 @@ class BaseWWTask(BaseTask):
         return bool(dialog_3_dots)
 
     def get_task_progress(self, force=False):
-        """读云鸣潮左侧任务栏的「清理残象 2/3」进度, 返回 (当前, 总数)。
+        """读左侧任务栏的「清理残象 2/3」进度, 返回 (当前, 总数)。
 
-        读不到返回 None —— 不猜。只在浏览器端启用, 且 1 秒内复用结果,
-        避免战斗每帧都跑 OCR。PC / 安卓端完全不走这条路径。
+        读不到返回 None —— 不猜。浏览器端(云鸣潮)与手机投屏端都启用:
+        投屏切波次时血条/锁定会短暂消失, 仅靠它们判断"打完了"会提前脱战,
+        紫色残响任务标记还在却停了。1 秒内复用结果, 避免每帧跑 OCR。
+        PC / MuMu 不走这条路径。
         """
-        if not self.is_browser():
+        phone_mirror = getattr(getattr(self, 'touch', None), 'is_phone_mirror', False) is True
+        if not self.is_browser() and not phone_mirror:
             return None
         now = time.monotonic()
         if not force and now - getattr(self, '_task_progress_checked_at', 0) < TASK_PROGRESS_TTL:
@@ -1036,7 +1042,8 @@ class BaseWWTask(BaseTask):
         self._task_progress_checked_at = now
         texts = []
         try:
-            box = self.box_of_screen(*TASK_PROGRESS_BOX, name='task_progress_box')
+            task_box = PHONE_MIRROR_TASK_PROGRESS_BOX if phone_mirror else TASK_PROGRESS_BOX
+            box = self.box_of_screen(*task_box, name='task_progress_box')
             items = self.ocr(box=box) or []
         except Exception as error:  # OCR 失败就退回原有的血条/计时器判据
             self.log_debug(f'task progress ocr failed: {error}')
@@ -1851,6 +1858,9 @@ class BaseWWTask(BaseTask):
             self.log_warning('手机投屏: ' + reason)
             return None
 
+        # 手机队伍栏一次只画两个头像, 每点一次切人键就换掉"当前"那个, 露出下一个。
+        # 判据仍是"切人后的槽位顺序 + 消失的那个填进空槽"(见下), 这里只增强容错:
+        # 低清下某一帧可能认不出第三位, 就再点一次切人键累计, 最多两次。
         before = self._android_visible_team_portraits()
         if not before:
             return None
@@ -1858,25 +1868,47 @@ class BaseWWTask(BaseTask):
         if len(set(seen_before)) < 2:
             self._set_android_detect_error(f'切人前只认出 {len(set(seen_before))} 个不同头像')
             return None
-        self.send_key(switch_key, after_sleep=0.2)
-        try:
-            self.next_frame()
-        except Exception:
-            pass
-        after = self._android_visible_team_portraits()
-        if not after:
+
+        observed = list(dict.fromkeys(seen_before))  # 去重保序
+        prev_seen = seen_before
+        last_after = None
+        for attempt in range(2):
+            self.send_key(switch_key, after_sleep=0.2)
+            try:
+                self.next_frame()
+            except Exception:
+                pass
+            after = self._android_visible_team_portraits()
+            if not after:
+                continue
+            last_after = after
+            seen_after = [name for name in after if name]
+            for name in seen_after:
+                if name not in observed:
+                    observed.append(name)
+            # 两帧里"还在"的那个 = 切人后的当前角色(队伍栏第一个), 留作日志。
+            if any(n in prev_seen for n in seen_after):
+                current = next(n for n in seen_after if n in prev_seen)
+            prev_seen = seen_after
+            if len(observed) >= 3:
+                break
+
+        if last_after is None:
+            self._set_android_detect_error('切人后没能读到任何队伍头像')
             return None
-        seen_after = [name for name in after if name]
-        disappeared = [n for n in seen_before if n not in seen_after]
-        appeared = [n for n in seen_after if n not in seen_before]
-        common = [n for n in seen_after if n in seen_before]
-        if len(disappeared) != 1 or len(common) != 1 or not appeared:
-            reason = f'按切人键后头像变化不符合预期(before={before}, after={after})'
+        if len(observed) < 3:
+            reason = (f'两次切人只累计认出 {len(observed)} 个不同头像 '
+                      f'({observed}), 无法确认完整三人编队')
             self._set_android_detect_error(reason)
             self.log_debug('手机投屏编队图像确认失败: ' + reason)
             return None
-        identity = list(after)
-        missing = list(disappeared)
+
+        # 以最后一次切人后的槽位顺序为准(第一个就是当前出战角色), 把累计中
+        # 还没出现在这个画面里的角色填进空槽位 —— 这就是"消失的那个"。
+        identity = list(last_after)
+        while len(identity) < 3:
+            identity.append(None)
+        missing = [n for n in observed if n not in identity]
         for i in range(len(identity)):
             if identity[i] is None and missing:
                 identity[i] = missing.pop(0)
@@ -1886,11 +1918,11 @@ class BaseWWTask(BaseTask):
         identity = tuple(identity)
         self._android_team_lock = identity
         self._android_team_recheck_at = time.time()
-        self._android_current_index = identity.index(common[0])
+        self._android_current_index = 0
         self._log_android_team_lock(identity, None)
         self._android_detect_last_error = ''
-        self.log_info(f'手机投屏编队图像确认: 按 {switch_key} 后出现 {appeared[0]}, '
-                      f'消失 {disappeared[0]}, 当前 {common[0]} '
+        self.log_info(f'手机投屏编队图像确认: 累计认出 {observed}, '
+                      f'锁定编队 {identity}, 当前 {identity[0]} '
                       f'(槽位 {self._android_current_index})')
         return identity
 

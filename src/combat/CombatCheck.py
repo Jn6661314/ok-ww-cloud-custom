@@ -43,10 +43,14 @@ CLOUD_HEALTH_BAR_FILL = 0.6
 #   1. f_break_full(谐振条满的美术图标, 跨端一致)模板, 阈值放宽到 0.85;
 #   2. OCR 在屏幕中央区域找 "破坏/谐振" 提示文字, 记录文字位置。
 # 找到后把 box 存到 _f_break_box, f_break() 直接点击该位置, 不再按 F 键。
-ANDROID_BREAK_OCR_RE = re.compile(r'破坏|谐振')
+ANDROID_BREAK_OCR_RE = re.compile(r'破坏|谐振|处决|斩杀')
 ANDROID_BREAK_FULL_THRESHOLD = 0.85
+# 投屏低清: 谐振破坏美术图标被压缩, 模板分下降; 0.85 会把提示判成没有 -> 不按惩戒。
+PHONE_MIRROR_BREAK_FULL_THRESHOLD = 0.72
 # OCR 检测区域: 谐振破坏提示出现在屏幕中央偏上, 取中央区域控制 OCR 耗时。
 ANDROID_BREAK_OCR_BOX = (0.2, 0.2, 0.75, 0.75)
+# 投屏下 OCR 节流: 从 1s 缩到 0.5s, 破绽窗口较短时也能及时捕捉。
+PHONE_MIRROR_BREAK_OCR_INTERVAL = 0.5
 # 安卓(手游)端战斗坚持参数: MuMu 上 boss 潜地/无敌帧/切波次期间血条会消失一段时间,
 # PC 端有 has_health(血条仍在)时的 30 秒耐心路径, 但安卓端 has_target 和血条是同一个
 # 判定, 血条一没就走 target_enemy_time_out(默认 3 秒) -> break out of combat,
@@ -173,7 +177,9 @@ class CombatCheck(BaseWWTask):
         检测成功时把提示位置存入 _f_break_box, 供 f_break() 点击。
         OCR 有开销, 限制 1 秒一次; f_break_full 模板便宜, 每次调用都查。
         """
-        box = self.find_one(Labels.f_break_full, threshold=ANDROID_BREAK_FULL_THRESHOLD)
+        phone_mirror = getattr(getattr(self, 'touch', None), 'is_phone_mirror', False) is True
+        threshold = PHONE_MIRROR_BREAK_FULL_THRESHOLD if phone_mirror else ANDROID_BREAK_FULL_THRESHOLD
+        box = self.find_one(Labels.f_break_full, threshold=threshold)
         if box is not None:
             self.logger.debug('android found f_break_full')
             self._f_break_box = box
@@ -182,7 +188,8 @@ class CombatCheck(BaseWWTask):
         if self._in_liberation:
             self._f_break_box = None
             return False
-        if time.time() - self.last_break_check_time <= 1:
+        interval = PHONE_MIRROR_BREAK_OCR_INTERVAL if phone_mirror else 1
+        if time.time() - self.last_break_check_time <= interval:
             return False
         self.last_break_check_time = time.time()
         center = self.box_of_screen(*ANDROID_BREAK_OCR_BOX, hcenter=True, vcenter=True,
@@ -422,6 +429,13 @@ class CombatCheck(BaseWWTask):
             if self.should_check_monthly_card() and self.handle_monthly_card():
                 return self.scene.set_in_combat()
             logger.error('target_enemy failed, try recheck break out of combat')
+            # 手机投屏: 左侧任务栏还写着「清理残象 2/3」这类未完成的 n/m 时,
+            # 说明这一波残象还没打完, 血条/锁定消失只是切波次的瞬间, 不能脱战。
+            # 读不到进度返回 False, 不干预原有判据(不猜)。
+            if (getattr(getattr(self, 'touch', None), 'is_phone_mirror', False) is True
+                    and self.task_progress_incomplete(force=True)):
+                logger.info('phone mirror task progress incomplete, keep fighting')
+                return self.scene.set_in_combat()
             if self._retry_target_before_give_up(has_health):
                 return self.scene.set_in_combat()
             if self.is_adb():

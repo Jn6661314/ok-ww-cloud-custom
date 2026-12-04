@@ -198,6 +198,9 @@ RELATIVE_FILES = [
     'src/task/BaseWWTask.py',
     'src/task/BaseCombatTask.py',
     'src/combat/CombatCheck.py',
+    # 投屏低清的协奏环/回路/技能图标自适应 + 大招送达判定 (框架 BaseChar 覆盖)
+    'src/char/BaseChar.py',
+    'src/char/base_char_color_helper.py',
     'src/task/AutoCombatTask.py',
     'src/task/MouseResetTask.py',
     # 残象聚落：锁不到敌人(双极飞出范围)时原地重锁, 仍失败就跳过当前聚落

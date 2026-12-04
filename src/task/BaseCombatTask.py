@@ -31,6 +31,19 @@ ANDROID_CON_BOX = (1385, 1875, 1595, 2085)  # (x1, y1, x2, y2) @3840x2160
 # 表现就是"能量满了但角色死活不放大招"。
 PHONE_MIRROR_WHITE_TOLERANCE = 20
 PHONE_MIRROR_LIB_READY_THRESHOLD = 0.66
+# 手机投屏抓的是 NectarLink 串流, 色度抽稀 + 有损压缩会让协奏环颜色明显偏移。
+# 和云游戏 CLOUD_CON_COLOR_TOLERANCE 同理, 投屏下也要放宽颜色区间, 否则
+# measure_con_arc 只覆盖 3/72、4/72 -> get_current_con 恒 0 -> has_intro 永不触发
+# -> 选人逻辑在 unbuffed_subdps/healer 之间无限横跳、根本没时间普攻攒协奏。
+PHONE_MIRROR_CON_TOLERANCE = 14
+# 协奏环"满"的判定: PC 要求整圈 72 段全覆盖才返回 1, 投屏压缩后个别段会被
+# 压偏/缺失, 覆盖到这个比例就认为环已闭合(可释放)。不猜: 仍需接近整圈。
+PHONE_MIRROR_CON_FULL_RATIO = 0.9
+# 高频切人止血: 投屏无 intro 时, 当前角色上场不足该秒数不允许再被切出,
+# 逼选人逻辑回到普攻攒协奏, 而不是在辅助之间来回横跳(日志里 0.1~0.7s 横跳)。
+PHONE_MIRROR_MIN_SWITCH_DWELL = 1.5
+# 大招/技能释放后等待动画的窗口: 串流延迟比本地慢, 0.4s 太短会误报 no effect。
+PHONE_MIRROR_LIB_ANIM_WAIT = 1.2
 
 
 class NotInCombatException(Exception):
@@ -875,6 +888,18 @@ class BaseCombatTask(CombatCheck):
             if current_con == 1:
                 has_intro = True
 
+        # 手机投屏止血: 协奏环在串流画面里经常读成 0, has_intro 恒 False, 选人逻辑
+        # 会在 unbuffed_subdps/healer 之间无限横跳 — 日志里 0.1~0.7s 切一次, 全程
+        # 没有时间普攻, 协奏永远攒不满(死循环)。无 intro 时要求当前角色至少上场
+        # PHONE_MIRROR_MIN_SWITCH_DWELL 秒才允许再被切出, 逼它先普攻攒协奏。
+        # 只在投屏 + 无 intro 生效; 有 intro(正常延奏切人)和 PC/云完全不变。
+        if not has_intro and _is_phone_mirror(self):
+            last_in = getattr(current_char, 'last_switch_in_time', 0) or 0
+            if last_in > 0 and time.time() - last_in < PHONE_MIRROR_MIN_SWITCH_DWELL:
+                logger.debug(f'switch_next_char(phone mirror): 当前角色上场不足 '
+                             f'{PHONE_MIRROR_MIN_SWITCH_DWELL}s, 先普攻攒协奏不切人')
+                current_char.continues_normal_attack(0.2)
+                return
         switch_to = self._choose_switch_target(current_char, has_intro, target_low_con=target_low_con)
         if not switch_to or switch_to == current_char:
             logger.warning(f"{current_char} can't find next char to switch to, performing too fast add a normal attack")
@@ -1012,11 +1037,14 @@ class BaseCombatTask(CombatCheck):
         logger.info(f'switch_next_char end {(current_char.last_switch_time - start):.3f}s')
 
     def find_mouse_forte(self):
-        return self.find_one('mouse_forte', horizontal_variance=0.025, vertical_variance=0.015, threshold=0.6,
-                             frame_processor=binarize_for_matching)
+        # 投屏低清: 回路图标二值化后匹配分下降, 0.6 会把"已满"判成没满 -> 不放重击。
+        threshold = 0.48 if _is_phone_mirror(self) else 0.6
+        return self.find_one('mouse_forte', horizontal_variance=0.025, vertical_variance=0.015,
+                             threshold=threshold, frame_processor=binarize_for_matching)
 
     def find_e_forte(self):
-        return self.find_one('e_forte', horizontal_variance=0.025, threshold=0.6,
+        threshold = 0.48 if _is_phone_mirror(self) else 0.6
+        return self.find_one('e_forte', horizontal_variance=0.025, threshold=threshold,
                              frame_processor=lambda img: binarize_for_matching(img, 220))
 
     def get_liberation_key(self):
@@ -1437,17 +1465,24 @@ class BaseCombatTask(CombatCheck):
         """
         box = self.get_con_box()
         target_index = self._ensure_ring_index()
-        percent = self.measure_con_arc(box.crop_frame(self.frame), target_index)
+        phone_mirror = _is_phone_mirror(self)
+        frame = box.crop_frame(self.frame)
+        percent = self.measure_con_arc(
+            frame, target_index,
+            tolerance=PHONE_MIRROR_CON_TOLERANCE if phone_mirror else 0,
+            full_ratio=PHONE_MIRROR_CON_FULL_RATIO if phone_mirror else 1.0)
         box.confidence = percent
         self.draw_boxes(f'is_con_full_{self}', box)
         return percent
 
-    def measure_con_arc(self, image, ring_index):
+    def measure_con_arc(self, image, ring_index, tolerance=0, full_ratio=1.0):
         """Return the fraction (0..1) of the concerto ring covered by its element colour.
 
         Args:
             image (numpy.ndarray): BGR crop of the con box (``get_con_box``).
             ring_index (int): Index into ``con_colors`` / ``Elements``.
+            tolerance (int): 颜色容差, 云/投屏压缩链路 > 0, PC/MuMu 为 0。
+            full_ratio (float): 视为"整圈闭合"的覆盖比例, 投屏 < 1。
         """
         if image is None or image.size == 0 or ring_index < 0:
             return 0
@@ -1459,13 +1494,17 @@ class BaseCombatTask(CombatCheck):
         band = (distance >= h * CON_RING_INNER_RATIO) & (distance <= h * CON_RING_OUTER_RATIO + 1)
         hue_diff = np.abs(hsv[..., 0].astype(np.int16) - con_hues[ring_index])
         hue_diff = np.minimum(hue_diff, 180 - hue_diff)
-        mask = (band & (hue_diff <= CON_HUE_TOLERANCE) & (hsv[..., 1] >= CON_MIN_SATURATION)
-                & (hsv[..., 2] >= CON_MIN_VALUE))
+        hue_tol = CON_HUE_TOLERANCE + tolerance
+        min_sat = max(0, CON_MIN_SATURATION - tolerance * 4)
+        min_val = max(0, CON_MIN_VALUE - tolerance * 4)
+        min_pixels = max(1, CON_MIN_PIXELS_PER_BIN - (tolerance // 7))
+        mask = (band & (hue_diff <= hue_tol) & (hsv[..., 1] >= min_sat)
+                & (hsv[..., 2] >= min_val))
         angles = (np.degrees(np.arctan2(xx - center_x, center_y - yy)) + 360) % 360
         bin_size = 360 / CON_ANGLE_BINS
         counts = np.bincount((angles[mask] / bin_size).astype(int) % CON_ANGLE_BINS,
                              minlength=CON_ANGLE_BINS)
-        covered = counts >= CON_MIN_PIXELS_PER_BIN
+        covered = counts >= min_pixels
         if covered.all():
             return 1
         if not covered.any():
@@ -1475,9 +1514,10 @@ class BaseCombatTask(CombatCheck):
         for i in range(CON_ANGLE_BINS):
             if not covered[i] and covered[i - 1] and covered[(i + 1) % CON_ANGLE_BINS]:
                 bridged[i] = True
-        if bridged.all():
+        ratio = float(bridged.sum()) / CON_ANGLE_BINS
+        if ratio >= full_ratio:
             return 1
-        return min(float(bridged.sum()) / CON_ANGLE_BINS, 0.99)
+        return min(ratio, 0.99)
 
     def update_lib_portrait_icon(self):
         # self.ensure_con_lib_boxes()
@@ -1566,12 +1606,23 @@ def widen_color_range(color_range, tolerance):
     return widened
 
 
+def _is_phone_mirror(task):
+    return getattr(getattr(task, 'touch', None), 'is_phone_mirror', False) is True
+
+
 def cloud_con_tolerance(task):
-    """仅云游戏浏览器模式返回颜色容差, 其余情况返回 0 (不改变原有识别行为)。"""
+    """云游戏浏览器 / 手机投屏返回颜色容差, 其余情况返回 0 (PC/MuMu 零影响)。
+
+    两种压缩链路都会让协奏环颜色偏移: 云是 WebRTC 4:2:0 有损, 投屏是
+    NectarLink 串流。原来只有云放宽, 投屏端 current_con 恒 0 导致高频横跳、
+    大招不触发; 现在投屏用单独的 (更大的) 容差。
+    """
     executor = getattr(task, '_executor', None) or getattr(task, 'executor', None)
     if executor is None:
         return 0
     try:
+        if _is_phone_mirror(task):
+            return PHONE_MIRROR_CON_TOLERANCE
         return CLOUD_CON_COLOR_TOLERANCE if task.is_browser() else 0
     except Exception:
         return 0
