@@ -256,6 +256,24 @@ class SearchableDropDownEditor(ConfigEditor):
                 self.combo_box.setEditText(shown)
 
 
+class InfoEditor(ConfigEditor):
+    """纯文字提示行: 没有控件, 文本来自 config 里的默认值, 只读。
+
+    用于按模式切换的说明(如桌面端模式下提示去「远程串流」开启 NectarLink
+    手机投屏)。隐藏标题, 只留一段自动换行的说明文字。
+    """
+
+    def __init__(self, config_desc, config, key):
+        super().__init__(config_desc, config, key, None)
+        self.title_label.setVisible(False)
+        self.update_value()
+
+    def update_value(self):
+        text = _app_tr(str(self.config.get(self.key) or ''))
+        self.description_label.setText(text)
+        self.description_label.setVisible(bool(text))
+
+
 class MultiSelectionEditor(ConfigEditor):
     def __init__(self, config_desc, options, config, key):
         self.options = list(options)
@@ -469,6 +487,8 @@ def config_editor(config_type, config_desc, config, key, value, task):
             return FileSelectorEditor(config_desc, config, key, the_type)
         if resolved == 'button':
             return ButtonsEditor(config_desc, key, the_type.get('buttons') or [the_type])
+        if resolved == 'info':
+            return InfoEditor(config_desc, config, key)
         if resolved == 'mcp_server':
             return McpServerEditor(config_desc, config, key)
         raise ValueError(f'Unknown config type {resolved!r}')

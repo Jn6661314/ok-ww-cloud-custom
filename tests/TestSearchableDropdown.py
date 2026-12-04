@@ -6,7 +6,7 @@
 import os
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 WORK = os.environ.get('OKWW_WORK', r"C:/Users/Jn/AppData/Local/ok-ww/data/apps/ok-ww/working")
 os.chdir(WORK)
@@ -49,6 +49,15 @@ class SearchableDropdownTest(unittest.TestCase):
     def test_ambiguous_or_unknown_fragment_does_not_write_config(self):
         self.assertIsNone(config_editors.resolve_searchable_choice('', self.mapping))
         self.assertIsNone(config_editors.resolve_searchable_choice('不存在', self.mapping))
+
+    def test_info_type_routes_to_read_only_row(self):
+        """桌面端提示走只读文字行, 不写回配置。"""
+        config = Mock()
+        config.get_default.return_value = '请到远程串流开启 NectarLink 手机投屏'
+        with patch.object(config_editors, 'InfoEditor') as editor:
+            config_editors.config_editor(
+                {'桌面端提示': {'type': 'info'}}, {}, config, '桌面端提示', None, None)
+        editor.assert_called_once_with({}, config, '桌面端提示')
 
 
 if __name__ == '__main__':

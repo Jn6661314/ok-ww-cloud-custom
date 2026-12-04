@@ -122,6 +122,41 @@ class CalibrationFramesTest(unittest.TestCase):
         with patch.object(frames, 'is_desktop_mode', return_value=False):
             self.assertIn('投屏内核', frames.status_hint())
 
+    def test_can_show_detects_engine_port_without_starting_kernel(self):
+        """内核没起来时 can_show 只报告不可用, 不会自作主张启动内核。"""
+        engine = SimpleNamespace(port=None, start=Mock(), wait_ready=Mock())
+        with patch.object(frames, 'device_manager', return_value=None), \
+                patch.object(frames, 'is_desktop_mode', return_value=False):
+            self.assertFalse(frames.can_show(engine))
+        engine.start.assert_not_called()
+        engine.port = 45678
+        with patch.object(frames, 'device_manager', return_value=None), \
+                patch.object(frames, 'is_desktop_mode', return_value=False):
+            self.assertTrue(frames.can_show(engine))
+
+    def test_can_show_detects_desktop_window(self):
+        window = FakeWindow(hwnd=123)
+        manager = SimpleNamespace(capture_method=None, hwnd_window=window)
+        with patch.object(frames, 'device_manager', return_value=manager), \
+                patch.object(frames, 'is_desktop_mode', return_value=True):
+            self.assertTrue(frames.can_show())
+        window.hwnd = 0
+        with patch.object(frames, 'device_manager', return_value=manager), \
+                patch.object(frames, 'is_desktop_mode', return_value=True):
+            self.assertFalse(frames.can_show())
+        self.assertTrue(window.refreshed, 'hwnd 未知时应主动刷新一次')
+
+    def test_can_show_reuses_task_capture(self):
+        capture = PhoneMirrorCaptureMethod(Mock())
+        manager = SimpleNamespace(capture_method=capture, hwnd_window=None)
+        with patch.object(frames, 'device_manager', return_value=manager), \
+                patch.object(frames, 'is_desktop_mode', return_value=False):
+            self.assertTrue(frames.can_show())
+        manager.capture_method = Mock()
+        with patch.object(frames, 'device_manager', return_value=manager), \
+                patch.object(frames, 'is_desktop_mode', return_value=False):
+            self.assertFalse(frames.can_show(), '普通抓屏不是投屏画面')
+
     def test_release_only_closes_own_channel(self):
         capture = Mock()
         frames.release(capture, False)

@@ -42,15 +42,12 @@ class Globals:
             logger.warning(f'apply stream window failed: {e}')
 
     def _apply_phone_mirror(self):
-        """手机投屏: 按「模式」选择走内置内核还是 NectarLink 桌面端。
+        """手机投屏: 只有「内置引擎」模式从这里启用。
 
-        两种模式都把设备切换成"手机"(画面里是安卓手机), 任务侧按安卓端处理
-        (编队识别/切人/大世界判定)。
-
-          * 内置引擎 —— 画面来自投屏内核推过来的像素, 分辨率/比例完全由手机和
-            配置决定, 不再有"分辨率不符合 16:9"的问题;
-          * 桌面端   —— 画面来自 NectarLink 桌面端开的投屏窗口, 抓窗口 + 真实
-            键鼠点击, 由桌面端按屏幕比例转回手机。
+          * 内置引擎 —— 画面来自投屏内核推过来的像素, 由这里的 Enable 开关控制;
+          * 桌面端   —— 画面来自 NectarLink 桌面端投屏窗口, 完全由「远程串流」
+            分组的开关 + Preset(NectarLink 手机投屏)接管, 这里只负责把可能残留
+            的内置引擎状态清掉, 避免两边抢画面。
         """
         try:
             from src.phone_mirror_config import MODE_DESKTOP, MODE_ENGINE
@@ -69,51 +66,27 @@ class Globals:
             logger.debug(f'phone mirror config not available: {e}')
             return False
         try:
-            if not option.get('Enable', False):
-                return False
             mode = str(option.get('模式', MODE_ENGINE) or MODE_ENGINE).strip()
             if mode == MODE_DESKTOP:
-                return self._apply_phone_mirror_desktop(option, device_manager)
+                # 桌面端只走「远程串流」那一条链路: 由 _apply_stream_window()
+                # 读 远控串流Enable + Preset(NectarLink 手机投屏) 完成切换。
+                # 「手机投屏」这边不再做第二个开关 —— 以前旧配置里勾过 Enable
+                # 的用户会绕过远程串流的开关, 两处开关互相打架。
+                # 但内置引擎状态仍要清掉, 否则刷新自愈会把它重新拉起来抢画面。
+                try:
+                    setter = getattr(device_manager, 'set_phone_mirror_engine', None)
+                    if callable(setter):
+                        setter(None)
+                except Exception as e:
+                    logger.debug(f'phone mirror desktop: 退出内置引擎模式失败({e})')
+                logger.debug('手机投屏(桌面端): 由「远程串流」开关控制, 这里跳过。')
+                return False
+            if not option.get('Enable', False):
+                return False
             return self._apply_phone_mirror_engine(option, device_manager)
         except Exception as e:
             logger.warning(f'apply phone mirror failed: {e}')
             return False
-
-    def _apply_phone_mirror_desktop(self, option, device_manager):
-        """桌面端模式: 抓 NectarLink 桌面端开的投屏窗口。
-
-        走的是「远控/串流窗口」那条链路(只按窗口标题匹配), 画面抓自窗口,
-        点击用真实键鼠打到窗口上, 由 NectarLink 桌面端转回手机。
-        """
-        try:
-            from src.stream_window import apply_stream_window
-            from src.phone_mirror import NECTARLINK_WINDOW_PATTERN
-        except Exception as e:
-            logger.warning(f'phone mirror desktop mode unavailable: {e}')
-            return False
-        if device_manager is None:
-            return False
-        # 选定桌面端就不允许内置引擎继续占着设备槽: 否则刷新时框架会自愈
-        # 再拉内核, 桌面端窗口和内置内核会同时投屏抢画面。
-        try:
-            setter = getattr(device_manager, 'set_phone_mirror_engine', None)
-            if callable(setter):
-                setter(None)
-        except Exception as e:
-            logger.debug(f'phone mirror desktop: 退出内置引擎模式失败({e})')
-        # 直接给窗口标题正则, 不依赖「远控/串流窗口」菜单里的 Preset ——
-        # 手机投屏已经是独立的一项设置, 不该再去别的菜单里选一次。
-        try:
-            ok = apply_stream_window(None, device_manager, title=NECTARLINK_WINDOW_PATTERN, phone=True)
-        except TypeError:
-            # 旧版 apply_stream_window 没有这些参数, 退回读配置的做法。
-            ok = apply_stream_window(None, device_manager)
-        if not ok:
-            logger.warning('手机投屏(桌面端): 没能切到 NectarLink 投屏窗口。')
-            return False
-        self._relax_resolution_for_phone_mirror(device_manager)
-        logger.info('手机投屏(桌面端): 已启用, 画面来自 NectarLink 桌面端的投屏窗口。')
-        return True
 
     def _apply_phone_mirror_engine(self, option, device_manager):
         """内置引擎模式: 开启时把内核跑起来, 并让设备管理器改用它。

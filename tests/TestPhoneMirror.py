@@ -107,6 +107,19 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(mode['options'], ['内置引擎', '桌面端'])
         self.assertEqual(option.default_config['模式'], '内置引擎')
 
+    def test_desktop_mode_hides_enable_and_shows_hint(self):
+        """桌面端把 Enable 复选框换成只读提示, 引导去远程串流开启。"""
+        option = self._merged_option()
+        rules = option.config_type['模式']['sub_configs']
+        self.assertIn('Enable', rules['内置引擎'])
+        self.assertNotIn('Enable', rules['桌面端'])
+        self.assertIn('桌面端提示', rules['桌面端'])
+        self.assertEqual(option.config_type['桌面端提示']['type'], 'info')
+        hint = option.default_config['桌面端提示']
+        self.assertIn('远程串流', hint)
+        self.assertIn('NectarLink 手机投屏', hint)
+        self.assertIn('远程串流', option.config_description['Enable'])
+
     def test_phone_mirror_option_keeps_engine_settings(self):
         """合并后内置引擎的设置项都还在(不能因为合并丢了功能)。"""
         option = self._merged_option()

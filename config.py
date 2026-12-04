@@ -15,6 +15,14 @@ version = "v3.8.19"
 
 logger = Logger.get_logger(__name__)
 
+# 桌面端模式的提示文字: 这一模式走的是「远程串流」里的 NectarLink 手机投屏,
+# 手机投屏分组自己的 Enable 开关不再是入口, 用只读文字行告诉用户去哪开。
+DESKTOP_MODE_HINT = (
+    '桌面端模式由「远程串流」控制: 请在下方「远程串流」打开开关, '
+    '并把 Preset 选为「NectarLink 手机投屏」。'
+    '此模式下「手机投屏」的开关不生效, 改完需要重启 ok-ww。'
+)
+
 # 应用启动最早期就把旧的投屏配置并进合并后的菜单。必须在框架读配置之前做完:
 # ConfigOption 的名字就是配置文件名, 不迁移的话用户原来的设置会"消失"。
 try:
@@ -139,14 +147,36 @@ def _open_phone_mirror_keymap():
 
     手游不认按键事件(只认触点), 所以 ok-ww 的 e / 1 / 2 / ` 必须由自己翻译成
     那个位置的触摸 —— 位置因手机而异, 所以让用户点一次。
+
+    只有真的能显示手机画面才开窗: 内核没起来或 NectarLink 窗口没开时, 以前
+    会弹出一个一直黑屏的校准窗, 用户对着黑屏点不出坐标。现在先探测画面,
+    拿不到就提示该开内核还是该开投屏窗口, 不打开空窗。
     """
     try:
+        from src import phone_mirror_frames as frames
         from src.phone_mirror_engine import get_engine
         from src.phone_mirror_keymap_ui import open_calibration_dialog
     except Exception as e:
         logger.error(f'手机投屏: 打开键位校准失败({e})')
         return False
-    return open_calibration_dialog(engine=get_engine())
+    engine = get_engine()
+    if not frames.can_show(engine):
+        hint = frames.status_hint()
+        logger.warning(f'手机投屏: 暂不能校准 - {hint}')
+        # 有 GUI 就弹一句提示, 没 GUI(脚本/测试)时日志里也留得下来。
+        try:
+            from PySide6.QtWidgets import QApplication
+            from ok.ui.qt.kit.dialogs import Dialog
+            parent = QApplication.activeWindow()
+            if parent is not None:
+                dialog = Dialog(parent, '手机投屏 · 暂不能校准', hint)
+                dialog.set_cancel_visible(False)
+                dialog.exec()
+                dialog.deleteLater()
+        except Exception as e:
+            logger.debug(f'手机投屏: 弹校准提示失败({e})')
+        return False
+    return open_calibration_dialog(engine=engine)
 
 
 def _open_phone_mirror_preview():
@@ -356,6 +386,7 @@ android_config_option = ConfigOption('MuMu 安卓 Config', {
     # ---- 手机投屏 ----
     'Enable': False,
     '模式': MODE_ENGINE,
+    '桌面端提示': DESKTOP_MODE_HINT,
     '手机': '',
     '画面宽度': '1920',
     '帧率': '60',
@@ -387,8 +418,16 @@ android_config_option = ConfigOption('MuMu 安卓 Config', {
        'MuMu 编队': {'group': '编队'},
        '识别当前编队': {'type': 'button', 'text': '识别当前编队(手机投屏)', 'callback': _detect_android_team_callback,
                         'group': '编队'},
+       # 桌面端模式由「远程串流」的 NectarLink 手机投屏预设接管, 这边不再给
+       # Enable 复选框, 显示一段只读提示告诉用户去哪开启。sub_configs 是框架
+       # 自带的按父项取值显隐子行的机制, 切模式即时生效。
        'Enable': {'group': '手机投屏'},
-       '模式': {'type': 'drop_down', 'options': [MODE_ENGINE, MODE_DESKTOP], 'group': '手机投屏'},
+       '模式': {'type': 'drop_down', 'options': [MODE_ENGINE, MODE_DESKTOP], 'group': '手机投屏',
+                'sub_configs': {
+                    MODE_ENGINE: ['Enable'],
+                    MODE_DESKTOP: ['桌面端提示'],
+                }},
+       '桌面端提示': {'type': 'info', 'group': '手机投屏'},
        '画面宽度': {'type': 'drop_down', 'options': ['1280', '1600', '1920', '2560'], 'group': '手机投屏'},
        '帧率': {'type': 'drop_down', 'options': ['24', '30', '60'], 'group': '手机投屏'},
        '手机': {'group': '手机投屏'},
@@ -413,8 +452,9 @@ android_config_option = ConfigOption('MuMu 安卓 Config', {
        'MuMu 编队角色3': '编队 3 号位. 两人队留空即可',
        'MuMu 编队': '兼容旧版: 手动填逗号分隔的角色名。上面的下拉优先于此项',
        '识别当前编队': '手机投屏专用: 点一次切人键, 用头像消失/留下/新出现确认完整三人编队, 自动填好上面三个下拉。需先启动一次自动战斗、在主界面/队伍栏操作',
-       'Enable': '开启后设备下拉里出现「手机投屏」; 改完需要重启 ok-ww',
-       '模式': '内置引擎 = ok-ww 自带投屏内核, 不用装 NectarLink 桌面端(推荐); 桌面端 = 抓 NectarLink 桌面端投屏窗口',
+       'Enable': '内置引擎模式: 开启后设备下拉里出现「手机投屏」; 改完需要重启 ok-ww。桌面端模式请用下方「远程串流」的开关',
+       '模式': '内置引擎 = ok-ww 自带投屏内核, 不用装 NectarLink 桌面端(推荐); 桌面端 = 抓 NectarLink 桌面端投屏窗口(由下方「远程串流」控制)',
+       '桌面端提示': DESKTOP_MODE_HINT,
        '手机': '内置引擎模式: 要投屏的手机(id 前缀或名字); 留空表示只有一台配对手机时自动选',
        '画面宽度': '内置引擎模式: 向手机请求的画面最长边(像素)。1920 对应 1080p',
        '帧率': '内置引擎模式: 向手机请求的帧率。默认 60 更跟手; 手机发热或卡顿时降到 30',

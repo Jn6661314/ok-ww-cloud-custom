@@ -178,6 +178,35 @@ def release(capture, owned):
         logger.debug(f'投屏画面: 关闭画面通道失败({e})')
 
 
+def can_show(engine=None):
+    """当前是否**已经**能显示手机画面(只查状态, 不启动内核/不新建抓屏)。
+
+    「校准键位」按钮用这个判断: 没画面时打开窗口只会得到一块黑屏, 用户对着
+    黑屏点不出坐标。这里刻意不调用 :func:`acquire` —— 它会在内核没起来时
+    自作主张启动内核, 与「没画面就先提示用户」的按钮语义不符。
+
+    三种有画面的状态:
+      1. 任务正在用投屏抓屏(socket / NectarLink 窗口适配层);
+      2. 桌面端: NectarLink 投屏窗口存在(必要时主动刷一次 hwnd);
+      3. 内置引擎: 内核已经在跑并写回了端口。
+    """
+    manager = device_manager()
+    capture = None if manager is None else getattr(manager, 'capture_method', None)
+    if capture is not None and (_is_socket_capture(capture) or _is_desktop_capture(capture)):
+        return True
+    if is_desktop_mode():
+        window = None if manager is None else getattr(manager, 'hwnd_window', None)
+        if window is not None and getattr(window, 'hwnd', 0) <= 0:
+            refresh = getattr(window, 'do_update_window_size', None)
+            if callable(refresh):
+                try:
+                    refresh()
+                except Exception as e:
+                    logger.debug(f'投屏画面: 刷新投屏窗口失败({e})')
+        return window is not None and getattr(window, 'hwnd', 0) > 0
+    return engine is not None and getattr(engine, 'port', None) is not None
+
+
 def status_hint():
     """取不到画面时给用户看的提示(两种模式操作不同)。"""
     if is_desktop_mode():
