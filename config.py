@@ -22,6 +22,13 @@ try:
 except Exception as e:  # 迁移失败不该挡住启动
     logger.warning(f'迁移手机投屏配置失败: {e}')
 
+# 应用启动最早期把「手机投屏」「远控串流窗口(试验性)」并进合并后的菜单。
+try:
+    from src.mirror_stream_config import migrate_mirror_stream_config
+    migrate_mirror_stream_config()
+except Exception as e:
+    logger.warning(f'迁移手机投屏/远程串流配置失败: {e}')
+
 
 def _phone_mirror_mode():
     """当前「手机投屏」菜单里选的模式; 读不到时按内置引擎处理。"""
@@ -32,7 +39,7 @@ def _phone_mirror_mode():
             manager = getattr(og, 'device_manager', None)
             config = getattr(manager, 'global_config', None)
         if config is not None:
-            option = config.get_config('手机投屏')
+            option = config.get_config('MuMu 安卓 Config')  # 三合一后的配置名
             if isinstance(option, dict) and option.get('模式'):
                 return str(option['模式']).strip()
     except Exception as e:
@@ -323,62 +330,30 @@ _MUMU_TEAM_CHARACTERS = [
     'Sigrika', 'Suisui', 'Suoming', 'Taoqi', 'Verina', 'Xiangli Yao', 'Yangyang',
     'Yangyang: Xuanling', 'Yinlin', 'Youhu', 'Yuanwu', 'Zani', 'Zhezhi',
 ]
+# 手机投屏/远程串流: 三个原本独立的菜单(安卓编队/手机投屏/远控串流)合成一个,
+# 页内用 group 分成三块卡片。内部名仍是「MuMu 安卓 Config」—— 这个文件里已经
+# 有用户的编队设置, 而且 BaseWWTask 等运行时按此名读取, 保持不变最省事; 菜单上
+# 显示的名字用 display_name 覆盖成「手机投屏/远程串流」。
+def _detect_android_team_callback():
+    """「识别当前编队」按钮: 手动发起一次手机版编队图像确认。"""
+    try:
+        from src.android_team_detect import submit_manual_detect
+        ok, message = submit_manual_detect()
+        logger.info(f'手动识别编队: {message}')
+        return ok
+    except Exception as e:
+        logger.error(f'手机投屏: 手动识别编队失败({e})')
+        return False
+
+
 android_config_option = ConfigOption('MuMu 安卓 Config', {
+    # ---- 编队 ----
     'MuMu 编队': '',
     'MuMu 编队角色1': '',
     'MuMu 编队角色2': '',
     'MuMu 编队角色3': '',
-}, description='安卓端编队(可选, 编队为准): 推荐用下面三个「编队角色」下拉按槽位选, 不会写错名字; 选了就不做画面识别。'
-              'MuMu 模拟器 / ADB 真机 / 手机投屏(内置引擎和桌面端)共用这一份配置。留空则自动识别并锁定',
-    config_type={
-        'MuMu 编队角色1': {'type': 'drop_down', 'options': _MUMU_TEAM_CHARACTERS},
-        'MuMu 编队角色2': {'type': 'drop_down', 'options': _MUMU_TEAM_CHARACTERS},
-        'MuMu 编队角色3': {'type': 'drop_down', 'options': _MUMU_TEAM_CHARACTERS},
-    },
-    config_description={
-        'MuMu 编队角色1': '编队 1 号位(当前出战). 用下拉选角色名, 选「(空)」表示不用此槽位。三个槽位选满 2~3 个即生效, 完全按此编队战斗、不做画面识别',
-        'MuMu 编队角色2': '编队 2 号位. 用下拉选, 防止手写角色名出错; 与角色1/3 不要重复',
-        'MuMu 编队角色3': '编队 3 号位. 两人队留空即可',
-        'MuMu 编队': '兼容旧版: 也可手动填逗号分隔的角色名(中文/英文皆可, 如 渊武,奥古斯塔)。上面的下拉优先于此项; 下拉全空时才用这里',
-    }, show_at_tab=True, icon=Icon.PEOPLE)
-
-# 远控/串流窗口(试验性): UU远程 / ToDesk / 向日葵 / Parsec / Moonlight 这类软件把
-# 被控电脑的画面显示成本机的一个窗口, 并把本机键鼠转发过去。所以"抓这个窗口 +
-# 往里发真实键鼠事件"就等于在操作被控电脑上的游戏。前提是被控电脑上游戏全屏 16:9,
-# 且远控窗口客户区也是 16:9 且画面铺满(有黑边就会整体偏移)。
-# 注意: 配置名不要带 "/", 框架会把配置存成 configs/<名称>.json, 斜杠会被当成目录
-# 分隔符, 于是落到 configs/远控/串流窗口(试验性).json 这种子目录里。
-stream_config_option = ConfigOption('远控串流窗口(试验性)', {
-    'Enable': False,
-    'Preset': 'Manual',
-    'Window Title': '',
-    'Force Pynput': True,
-}, description='把 UU远程 / ToDesk / 向日葵 / Parsec / Moonlight 等远控或串流软件的窗口当作 PC 设备驱动(试验性)。'
-              '位置: 左侧导航「游戏」分组最下面(不在「设置」页里)',
-   config_type={
-       'Preset': {'type': 'drop_down',
-                  'options': ['Manual', 'Moonlight', 'UU远程', 'ToDesk', '向日葵', 'Parsec',
-                              'NectarLink 手机投屏']},
-   },
-   config_description={
-       'Enable': '开启后设备下拉里只列出标题匹配的远控/串流窗口, 鸣潮 PC 客户端不再出现; 改完需要重启 ok-ww。要求被控电脑上游戏全屏 16:9, 远控窗口客户区也是 16:9 且画面铺满',
-       'Preset': '选软件后自动使用内置窗口标题预设, 不用手填正则。Moonlight 匹配的是串流窗口「<主机名> - Moonlight」, 不会误抓主界面; 选「NectarLink 手机投屏」时窗口里是安卓手机画面, 编队识别与切人按安卓端处理(取代 MuMu 模拟器); 选 Manual 时用下面的 Window Title',
-       'Window Title': '窗口标题关键字(正则, 忽略大小写), 例如 UU远程 或 ToDesk|SunloginClient|Parsec。与 Preset 同时填写时两者都会匹配; 都留空则不生效',
-       'Force Pynput': '远控软件基本不处理窗口消息(PostMessage), 必须用真实键鼠事件, 保持开启',
-   }, show_at_tab=True, icon='monitor')
-
-# 手机投屏: 用真机投屏代替 MuMu 模拟器驱动鸣潮。
-#
-# 有两条路, 用「模式」切换:
-#   内置引擎 —— 投屏内核直接编进 ok-ww, 不用装 NectarLink 桌面端。画面由 ok-ww
-#               自己决定分辨率/比例, 点击直接变成手机触点(不经过真实鼠标)。
-#   桌面端   —— 旧的方案: 画面来自 NectarLink 桌面端开的投屏窗口
-#               (标题 "<设备名> · NectarLink"), ok-ww 抓窗口 + 真实键鼠点击,
-#               点击由桌面端按屏幕比例转回手机。
-#
-# 两条路都要把手机画面按安卓端处理(编队识别/切人), 见 src/phone_mirror.py
-# 与 BaseWWTask.is_adb。
-phone_mirror_option = ConfigOption('手机投屏', {
+    '识别当前编队': '',
+    # ---- 手机投屏 ----
     'Enable': False,
     '模式': MODE_ENGINE,
     '手机': '',
@@ -392,52 +367,69 @@ phone_mirror_option = ConfigOption('手机投屏', {
     '预览画面': '',
     '下载手机端': '',
     '手机端下载地址': ANDROID_MIRROR_APK_URL,
-}, description='用真机投屏代替模拟器驱动鸣潮: 手机画面投到 PC 上, 脚本抓画面并点击, '
-              '点击按屏幕比例转回手机, 坐标自动适配缩放/黑边/横竖屏。'
-              '模式选「内置引擎」时不需要安装 NectarLink 桌面端(推荐), '
-              '画面分辨率/比例完全由 ok-ww 决定; '
-              '选「桌面端」则需要先装 NectarLink 桌面端并打开它的投屏窗口。'
-              '步骤: 1) 手机装好下面的 NectarLink 客户端; '
-              '2) 内置引擎模式点「配对手机」让手机扫码; '
-              '3) 开启本选项并重启 ok-ww, 设备下拉里选「手机投屏」。'
-              '注意: 投屏跟 ok-ww 一起退出, 关掉 ok-ww 后不会残留内核; '
-              '下次再开需要在手机上重新点「允许」(Android 规定)。'
-              '编队识别: 手机投屏与 MuMu/ADB 共用「游戏 → MuMu 安卓 Config」里的三个编队角色下拉, '
-              '填了就以它为准、不做画面识别; 画面识别不准时请去那里填。'
-              '注意: 配置名不要带 "/", 否则框架会当成目录。',
+    # ---- 远程串流 ----
+    '远控串流Enable': False,
+    'Preset': 'Manual',
+    'Window Title': '',
+    'Force Pynput': True,
+}, display_name='手机投屏/远程串流',
+   description='把安卓编队、手机投屏、远程串流窗口三合一: 页内分三块设置。'
+              '手机投屏把手机画面投到 PC 上驱动鸣潮(内置引擎推荐); '
+              '远程串流把 UU远程/ToDesk/向日葵/Parsec/Moonlight 等窗口当 PC 设备(试验性); '
+              '编队手填或识别后, MuMu/ADB/手机投屏共用。',
    config_type={
-       '配对手机': {'type': 'button', 'text': '配对手机(扫码)', 'callback': _open_phone_mirror_pairing},
-       '启动投屏内核': {'type': 'button', 'text': '启动投屏内核', 'callback': _start_phone_mirror_engine},
-       '停止投屏内核': {'type': 'button', 'text': '停止投屏内核(关闭投屏)', 'callback': _stop_phone_mirror_engine},
-       '校准键位': {'type': 'button', 'text': '校准键位(点屏幕)', 'callback': _open_phone_mirror_keymap},
-       '预览画面': {'type': 'button', 'text': '预览手机画面', 'callback': _open_phone_mirror_preview},
-       '下载手机端': {'type': 'button', 'text': '下载手机端(网盘)', 'callback': _open_phone_mirror_apk},
-       '模式': {'type': 'drop_down', 'options': [MODE_ENGINE, MODE_DESKTOP]},
-       '画面宽度': {'type': 'drop_down', 'options': ['1280', '1600', '1920', '2560']},
-       '帧率': {'type': 'drop_down', 'options': ['24', '30', '60']},
+       'MuMu 编队角色1': {'type': 'drop_down', 'options': _MUMU_TEAM_CHARACTERS, 'searchable': True,
+                          'group': '编队'},
+       'MuMu 编队角色2': {'type': 'drop_down', 'options': _MUMU_TEAM_CHARACTERS, 'searchable': True,
+                          'group': '编队'},
+       'MuMu 编队角色3': {'type': 'drop_down', 'options': _MUMU_TEAM_CHARACTERS, 'searchable': True,
+                          'group': '编队'},
+       'MuMu 编队': {'group': '编队'},
+       '识别当前编队': {'type': 'button', 'text': '识别当前编队(手机投屏)', 'callback': _detect_android_team_callback,
+                        'group': '编队'},
+       'Enable': {'group': '手机投屏'},
+       '模式': {'type': 'drop_down', 'options': [MODE_ENGINE, MODE_DESKTOP], 'group': '手机投屏'},
+       '画面宽度': {'type': 'drop_down', 'options': ['1280', '1600', '1920', '2560'], 'group': '手机投屏'},
+       '帧率': {'type': 'drop_down', 'options': ['24', '30', '60'], 'group': '手机投屏'},
+       '手机': {'group': '手机投屏'},
+       '码率': {'group': '手机投屏'},
+       '配对手机': {'type': 'button', 'text': '配对手机(扫码)', 'callback': _open_phone_mirror_pairing, 'group': '手机投屏'},
+       '启动投屏内核': {'type': 'button', 'text': '启动投屏内核', 'callback': _start_phone_mirror_engine, 'group': '手机投屏'},
+       '停止投屏内核': {'type': 'button', 'text': '停止投屏内核(关闭投屏)', 'callback': _stop_phone_mirror_engine, 'group': '手机投屏'},
+       '校准键位': {'type': 'button', 'text': '校准键位(点屏幕)', 'callback': _open_phone_mirror_keymap, 'group': '手机投屏'},
+       '预览画面': {'type': 'button', 'text': '预览手机画面', 'callback': _open_phone_mirror_preview, 'group': '手机投屏'},
+       '下载手机端': {'type': 'button', 'text': '下载手机端(网盘)', 'callback': _open_phone_mirror_apk, 'group': '手机投屏'},
+       '手机端下载地址': {'group': '手机投屏'},
+       '远控串流Enable': {'group': '远程串流'},
+       'Preset': {'type': 'drop_down',
+                  'options': ['Manual', 'Moonlight', 'UU远程', 'ToDesk', '向日葵', 'Parsec',
+                              'NectarLink 手机投屏'], 'group': '远程串流'},
+       'Window Title': {'group': '远程串流'},
+       'Force Pynput': {'group': '远程串流'},
    },
    config_description={
+       'MuMu 编队角色1': '编队 1 号位(当前出战). 下拉支持输中文或英文筛选(如 卡提希娅/Cartethyia)。三个槽位选 2~3 个即生效, 完全按此编队战斗',
+       'MuMu 编队角色2': '编队 2 号位. 支持中英文筛选; 与角色1/3 不要重复',
+       'MuMu 编队角色3': '编队 3 号位. 两人队留空即可',
+       'MuMu 编队': '兼容旧版: 手动填逗号分隔的角色名。上面的下拉优先于此项',
+       '识别当前编队': '手机投屏专用: 点一次切人键, 用头像消失/留下/新出现确认完整三人编队, 自动填好上面三个下拉。需先启动一次自动战斗、在主界面/队伍栏操作',
        'Enable': '开启后设备下拉里出现「手机投屏」; 改完需要重启 ok-ww',
-       '模式': '内置引擎 = ok-ww 自带投屏内核, 不用装 NectarLink 桌面端(推荐); '
-              '桌面端 = 抓 NectarLink 桌面端开的投屏窗口(需先装桌面端并打开窗口)',
+       '模式': '内置引擎 = ok-ww 自带投屏内核, 不用装 NectarLink 桌面端(推荐); 桌面端 = 抓 NectarLink 桌面端投屏窗口',
        '手机': '内置引擎模式: 要投屏的手机(id 前缀或名字); 留空表示只有一台配对手机时自动选',
-       '画面宽度': '内置引擎模式: 向手机请求的画面最长边(像素)。1920 对应 1080p, 模板按 1:1 使用最准',
-       '帧率': '内置引擎模式: 向手机请求的帧率。默认 60 与桌面端投屏的刷新率接近, '
-               '点技能/闪避更跟手; 手机发热或画面卡顿时降到 30',
-       '码率': '内置引擎模式: 向手机请求的视频码率(bps)。800000 = 0.8 Mbps, '
-                '带宽紧张时更稳; 画面发糊就往上调(2000000 以上)',
+       '画面宽度': '内置引擎模式: 向手机请求的画面最长边(像素)。1920 对应 1080p',
+       '帧率': '内置引擎模式: 向手机请求的帧率。默认 60 更跟手; 手机发热或卡顿时降到 30',
+       '码率': '内置引擎模式: 向手机请求的视频码率(bps)。画面发糊就往上调',
        '配对手机': '打开配对窗口, 手机用 NectarLink 客户端扫码即可配对(只需一次)',
        '启动投屏内核': '立刻把投屏内核跑起来; 手机上点「允许」后就能出画面',
-       '停止投屏内核': '彻底关掉投屏: 内核进程退出, 手机端不再显示投屏中; '
-                       '关闭 ok-ww 时也会自动停(不需要点这个按钮)',
-       '校准键位': '打开投屏画面, 逐个点一下「菜单/返回」「切人 1/2/3」「技能 E」等按钮的位置, '
-                   'ok-ww 就学会把这些键变成手机触点。手游不认按键事件, 不做这一步'
-                   '只有「菜单/返回」能用(位置固定), 技能/切人都会没反应。'
-                   '若所有触点都整体偏左/偏右, 用窗口里的「水平偏移/垂直偏移」微调; '
-                   '点完自动保存, 换版本目录也会带上',
-       '预览画面': '手动打开一个窗口显示手机实时画面(可置顶); 启动投屏/跑任务时不会自动弹出',
-       '下载手机端': '点击打开网盘, 下载 NectarLink 的 Android 客户端(安装到手机上)',
-       '手机端下载地址': '手机端客户端的下载地址(网盘分享, 含提取码)。默认已填好, 可自行替换',
+       '停止投屏内核': '彻底关掉投屏: 内核进程退出。关闭 ok-ww 时也会自动停',
+       '校准键位': '打开投屏画面, 逐个点「切人/技能 E/共鸣 R」等位置, ok-ww 学会把这些键变成手机触点。手游只认触点, 不做这步技能/切人没反应',
+       '预览画面': '手动打开一个窗口显示手机实时画面(可置顶)',
+       '下载手机端': '点击打开网盘, 下载 NectarLink 的 Android 客户端',
+       '手机端下载地址': '手机端客户端的下载地址(网盘分享, 含提取码)',
+       '远控串流Enable': '开启后设备下拉里只列出标题匹配的远控/串流窗口, 鸣潮 PC 客户端不再出现; 改完重启 ok-ww。要求被控电脑游戏全屏 16:9、远控窗口客户区也 16:9 且画面铺满',
+       'Preset': '选软件后用内置窗口标题预设。Moonlight 匹配串流窗口「<主机名> - Moonlight」; 选「NectarLink 手机投屏」时窗口里是安卓画面, 编队识别按安卓端处理; Manual 时用下面的 Window Title',
+       'Window Title': '窗口标题关键字(正则, 忽略大小写), 如 UU远程 或 ToDesk|SunloginClient|Parsec',
+       'Force Pynput': '远控软件基本不处理窗口消息(PostMessage), 必须用真实键鼠事件, 保持开启',
    }, show_at_tab=True, icon='monitor')
 
 config = {
@@ -466,8 +458,9 @@ config = {
     'custom_tabs': [
         ["src.gui.CharacterCodeTab", "CharacterCodeTab"],
     ],
+    # 手机投屏/远程串流三合一, 只保留一个 option(内部名仍为 MuMu 安卓 Config)
     'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option,
-                       android_config_option, stream_config_option, phone_mirror_option],
+                       android_config_option],
     'ocr': {
         'lib': 'onnxocr',
         'auto_simplify': True,

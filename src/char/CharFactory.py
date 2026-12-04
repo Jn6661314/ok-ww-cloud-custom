@@ -309,6 +309,19 @@ def resolve_char_alias(task, token):
     return None
 
 
+def _warn_workshop_skip(task, reason):
+    """工坊队伍代码没应用时提示一次, 免得用户以为是角色类没生效。"""
+    flag = f'_team_code_skip_logged_{reason}'
+    if task is None or getattr(task, flag, False):
+        return
+    try:
+        setattr(task, flag, True)
+        task.log_warning(f'工坊队伍代码未应用({reason})，当前用内置角色类；'
+                         '三人队且三个槽位都确认后才会加载队伍代码')
+    except Exception:
+        pass
+
+
 def apply_team_char_classes(task, chars):
     """Apply custom code only after the complete three-character team is known.
 
@@ -321,6 +334,7 @@ def apply_team_char_classes(task, chars):
     that were recognised.
     """
     if len(chars) != 3 or any(char is None for char in chars):
+        _warn_workshop_skip(task, '队伍不是完整的三人编队')
         return chars
     infos = [char_dict.get(char.char_name) for char in chars]
 
@@ -339,13 +353,16 @@ def apply_team_char_classes(task, chars):
 
     # Without a complete, distinct three-character team there is no safe team key.
     if any(identity is None for identity in identities):
+        _warn_workshop_skip(task, '有槽位身份未确认')
         return chars
     builtin_classes = [builtin_cls for _, builtin_cls in identities]
     if len({builtin_cls.__name__ for builtin_cls in builtin_classes}) != 3:
+        _warn_workshop_skip(task, '编队有重复角色')
         return chars
     try:
         team = normalize_team(builtin_classes)
     except ValueError:
+        _warn_workshop_skip(task, '编队无法组成有效队伍')
         return chars
 
     new_cache = {}

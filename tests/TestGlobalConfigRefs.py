@@ -104,7 +104,9 @@ class GlobalConfigRefsTest(unittest.TestCase):
     def test_registered_names_found(self):
         """先确认解析器真的读到了注册名，避免测试因解析失败而空转。"""
         self.assertIn('MuMu 安卓 Config', self.names)
-        self.assertIn('远控串流窗口(试验性)', self.names)
+        # 三合一后旧菜单不再注册; 显示名由 ConfigOption.display_name 提供。
+        self.assertNotIn('手机投屏', self.names)
+        self.assertNotIn('远控串流窗口(试验性)', self.names)
 
     def test_no_slash_in_registered_names(self):
         """配置名不能含 /（否则配置会落到 configs/子目录/xxx.json）。"""

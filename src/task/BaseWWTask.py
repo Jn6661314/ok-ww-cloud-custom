@@ -21,6 +21,8 @@ from src.task import android_world
 from src.task import android_book
 
 logger = Logger.get_logger(__name__)
+# 投屏下某个校准键没绑时只提示一次, 否则连招循环会把日志刷爆。
+_PHONE_MIRROR_UNMAPPED_WARNED = set()
 number_re = re.compile(r'(\d+)')
 stamina_re = re.compile(r'(\d+)/(\d+)')
 LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNORECASE), '登入']
@@ -291,9 +293,20 @@ class BaseWWTask(BaseTask):
             # 不要把 PC 上的 esc 也绕过去。
             try:
                 from src import phone_mirror_keymap as keymap
-                semantic_keys = {name for name, _label in keymap.CALIBRATION_KEYS
-                                 if len(name) > 1}
+                calibration_keys = {name for name, _label in keymap.CALIBRATION_KEYS}
+                semantic_keys = {name for name in calibration_keys if len(name) > 1}
                 semantic = key in semantic_keys
+                # 游戏只认触点。没校准的键以前会静默发 Android keyevent /
+                # PC 键盘事件, 两个都打不到手机上, 角色连招只剩普攻可用。
+                # 明确提示一次并直接返回 False, 让切人逻辑不要推进下标。
+                if key in calibration_keys and keymap.lookup(key) is None:
+                    if key not in _PHONE_MIRROR_UNMAPPED_WARNED:
+                        _PHONE_MIRROR_UNMAPPED_WARNED.add(key)
+                        logger.warning(
+                            f'手机投屏: 键 {key} 未校准, 这次按键已跳过。'
+                            '请在「手机投屏/远程串流」->「校准键位」里点一次, '
+                            '否则角色连招/声骸技能不会生效')
+                    return False
             except Exception:
                 semantic = False
             if semantic:

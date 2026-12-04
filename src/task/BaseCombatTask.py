@@ -836,6 +836,13 @@ class BaseCombatTask(CombatCheck):
         switch_to.has_intro = has_intro
         switch_to.has_sub_dps_intro = has_intro and current_char.is_sub_dps
 
+    @staticmethod
+    def _android_switch_key_delivered(task, sent) -> bool:
+        """投屏下 send_key 明确返回 False 就说明切人键没变成触点, 不能推进下标。"""
+        if sent is False and getattr(getattr(task, 'touch', None), 'is_phone_mirror', False):
+            return False
+        return True
+
     def switch_next_char(self, current_char, post_action=None, free_intro=False, target_low_con=False):
         """切换到下一个最优角色。
 
@@ -923,8 +930,16 @@ class BaseCombatTask(CombatCheck):
                         # `current_index != switch_to.index` 会一直成立, 10 秒后
                         # 抛 raise_not_in_combat('failed switch chars')。
                         switch_key = self.android_switch_key(switch_to.index, exclude=tried_keys)
-                        self.send_key(switch_key)
+                        sent = self.send_key(switch_key)
                         tried_keys.add(switch_key)
+                        if not self._android_switch_key_delivered(self, sent):
+                            # 手机投屏下切人键没校准就是白按。以前无条件推进
+                            # _android_current_index, 后面会用错角色的连招打,
+                            # 看起来就是"所有角色都只会普攻+偶尔技能"。
+                            logger.warning(
+                                f'switch_next_char(android): 切人键 {switch_key} 没发出去, '
+                                f'不推进当前角色下标(仍是 {getattr(self, "_android_current_index", 0)})')
+                            continue
                         self._android_current_index = switch_to.index
                         self.log_debug(f'switch_next_char(android): key {switch_key}, '
                                        f'logical index -> {switch_to.index}')
@@ -1187,6 +1202,21 @@ class BaseCombatTask(CombatCheck):
     def load_chars(self):
         """加载队伍中的角色信息。"""
         self.load_hotkey()
+        if (getattr(getattr(self, 'touch', None), 'is_phone_mirror', False)
+                and not getattr(self, '_phone_mirror_keymap_logged', False)):
+            # 角色连招全靠这些触点。启动时把已校准键打出来, 缺键直接告警,
+            # 用户不用再从"只会普攻"反推是哪颗技能键没绑。
+            self._phone_mirror_keymap_logged = True
+            try:
+                from src import phone_mirror_keymap as keymap
+                self.log_info(f'手机投屏键位: {keymap.describe()}')
+                missing = [name for name, _label in keymap.CALIBRATION_KEYS
+                           if keymap.lookup(name) is None]
+                if missing:
+                    self.log_warning('手机投屏未校准的键: ' + ', '.join(missing)
+                                     + '；这些技能在投屏下不会生效，请点「校准键位」补齐')
+            except Exception as e:
+                logger.debug(f'phone mirror keymap status failed: {e}')
         in_team, current_index, count = self.in_team()
         if not in_team:
             return
@@ -1278,6 +1308,8 @@ class BaseCombatTask(CombatCheck):
                 return True
         # 兜底: 上游老路径(PC box_char 框模板识别)。手游头像比 PC 大约 1.7 倍,
         # 这条路径识别会抖动, 但至少保持战斗可用, 且仍能拿到技能/键位信息。
+        logger.warning('安卓/投屏编队身份不足或识别失败, 回退 PC 头像模板; '
+                       '角色类可能降级为通用连招, 建议手填编队或点「识别当前编队」')
         self.chars[0] = get_char_by_pos(self, self.get_box_by_name('box_char_1'), 0, safe_get(self.chars, 0))
         self.chars[1] = get_char_by_pos(self, self.get_box_by_name('box_char_2'), 1, safe_get(self.chars, 1))
         count = self.android_team_size()

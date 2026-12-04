@@ -73,25 +73,41 @@ class ConfigRegistrationTest(unittest.TestCase):
 
     @staticmethod
     def _stream_option_node():
+        # 三合一后远控串流不再是独立的 stream_config_option, 它的键并进了
+        # android_config_option（显示名「手机投屏/远程串流」）。
         tree = ast.parse((ROOT / 'config.py').read_text(encoding='utf-8'))
         for node in tree.body:
             if not isinstance(node, ast.Assign):
                 continue
-            if any(isinstance(t, ast.Name) and t.id == 'stream_config_option'
+            if any(isinstance(t, ast.Name) and t.id == 'android_config_option'
                    for t in node.targets):
                 return node.value
-        raise AssertionError('config.py 里没有 stream_config_option')
+        raise AssertionError('config.py 里没有 android_config_option')
+
+    @staticmethod
+    def _dict_value(node, key):
+        if not isinstance(node, ast.Dict):
+            return None
+        for k, value in zip(node.keys, node.values):
+            if isinstance(k, ast.Constant) and k.value == key:
+                return value
+        return None
 
     def test_preset_registered_with_moonlight(self):
         call = self._stream_option_node()
         self.assertIsInstance(call, ast.Call)
-        defaults = ast.literal_eval(call.args[1]) if len(call.args) > 1 else {}
-        config_type = {}
+        # 合并后的默认字典里有 ANDROID_MIRROR_APK_URL 等非常量表达式,
+        # config_type 里还有按钮 callback, 不能对整个字典 literal_eval。
+        defaults = call.args[1] if len(call.args) > 1 else None
+        config_type = None
         for keyword in call.keywords:
             if keyword.arg == 'config_type':
-                config_type = ast.literal_eval(keyword.value)
-        self.assertEqual(defaults.get('Preset'), 'Manual')
-        self.assertIn('Moonlight', config_type['Preset']['options'])
+                config_type = keyword.value
+        preset_default = self._dict_value(defaults, 'Preset')
+        preset_types = self._dict_value(config_type, 'Preset')
+        options = self._dict_value(preset_types, 'options')
+        self.assertEqual(ast.literal_eval(preset_default), 'Manual')
+        self.assertIn('Moonlight', ast.literal_eval(options))
 
 
 if __name__ == '__main__':

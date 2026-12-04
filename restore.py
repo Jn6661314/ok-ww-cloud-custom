@@ -129,6 +129,12 @@ RELATIVE_FILES = [
     'ok/device/capture_methods/windows_graphics.py',
     'ok/device/interaction_methods/keys.py',
     'ok/util/window.py',
+    # 三合一菜单：ConfigOption 的显示名与内部配置名分离（内部名仍是文件名）
+    'ok/util/config.py',
+    'ok/ui/qt/MainWindow.py',
+    'ok/ui/qt/settings/config_section.py',
+    # 编队下拉支持中文/英文 Contains 搜索
+    'ok/ui/qt/tasks/config_editors.py',
     # 截图一律不落盘：保留实时预览/画框，但不往 screenshots/ 写文件
     'ok/core/screenshot.py',
     # 云鸣潮：每个账号一个浏览器 profile（纯 okww 侧目录切换，不改框架）
@@ -145,6 +151,10 @@ RELATIVE_FILES = [
     # 手机投屏配置迁移：两个旧菜单(手机投屏(NectarLink) / 手机投屏(内置引擎))
     # 合成一个「手机投屏」，迁移时把用户已有的设置并过去，免得改名后丢配置
     'src/phone_mirror_config.py',
+    # 手机投屏/远控串流三合一：启动时把两个旧菜单的配置并进 MuMu 安卓 Config
+    'src/mirror_stream_config.py',
+    # 配置页「识别当前编队」按钮：在 executor 线程复用 task 跑一次手机版头像确认
+    'src/android_team_detect.py',
     # 手机投屏抓屏适配层：裁掉 NectarLink 工具条/黑边 + 归一化分辨率 + 坐标换算
     'ok/device/capture_methods/phone_mirror.py',
     # 手机投屏(内置引擎)：自带投屏内核，不用再装 NectarLink 桌面端

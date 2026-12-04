@@ -29,7 +29,7 @@ from src.phone_mirror import NECTARLINK_WINDOW_PATTERN
 logger = Logger.get_logger(__name__)
 
 # 与 config.py 中的 ConfigOption 名称保持一致(不要带 "/", 否则配置会落到子目录里)
-STREAM_CONFIG_NAME = '远控串流窗口(试验性)'
+STREAM_CONFIG_NAME = 'MuMu 安卓 Config'  # 三合一后并入此配置(显示名「手机投屏/远程串流」)
 
 # 常见远控/串流软件的窗口标题预设(正则, 匹配时忽略大小写)。
 # Moonlight 客户端的串流窗口标题由源码 app/streaming/session.cpp 拼成
@@ -81,7 +81,7 @@ def stream_window_settings(global_config):
         logger.debug(f'stream window config not available: {e}')
         return None
     try:
-        enabled = bool(option.get('Enable', False))
+        enabled = bool(option.get('远控串流Enable', option.get('Enable', False)))  # 兼容合并前旧键
         title = resolve_title(option.get('Preset'), option.get('Window Title'))
         force_pynput = bool(option.get('Force Pynput', True))
     except Exception as e:

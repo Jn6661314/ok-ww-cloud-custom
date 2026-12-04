@@ -73,35 +73,35 @@ class PhoneMirrorModuleTest(unittest.TestCase):
 
 class ConfigTest(unittest.TestCase):
 
+    def _merged_option(self):
+        return next(o for o in config.config['global_configs']
+                    if o.name == stream_window.STREAM_CONFIG_NAME)
+
     def test_phone_mirror_option_registered(self):
         names = [option.name for option in config.config['global_configs']]
-        self.assertIn('手机投屏', names)
+        self.assertIn('MuMu 安卓 Config', names)
+        self.assertEqual(self._merged_option().display_name, '手机投屏/远程串流')
 
     def test_only_one_phone_mirror_menu(self):
-        """两个投屏菜单已经合成一个, 不能再出现第二个。"""
+        """三个菜单已经合成一个, 不能再出现第二个。"""
         names = [option.name for option in config.config['global_configs']]
-        phone_menus = [n for n in names if '手机投屏' in n]
-        self.assertEqual(phone_menus, ['手机投屏'],
-                         f'手机投屏只能有一个菜单, 实际有: {phone_menus}')
+        self.assertNotIn('手机投屏', names)
+        self.assertNotIn('远控串流窗口(试验性)', names)
+        self.assertEqual(names.count('MuMu 安卓 Config'), 1)
 
     def test_phone_mirror_option_has_download_button(self):
-        option = next(o for o in config.config['global_configs']
-                      if o.name == '手机投屏')
-        button = option.config_type['下载手机端']
+        button = self._merged_option().config_type['下载手机端']
         self.assertEqual(button['type'], 'button')
         self.assertTrue(callable(button['callback']))
         self.assertIn('网盘', button['text'])
 
     def test_phone_mirror_option_has_apk_url(self):
-        option = next(o for o in config.config['global_configs']
-                      if o.name == '手机投屏')
-        self.assertEqual(option.default_config['手机端下载地址'],
+        self.assertEqual(self._merged_option().default_config['手机端下载地址'],
                          phone_mirror.ANDROID_MIRROR_APK_URL)
 
     def test_phone_mirror_option_has_mode_switch(self):
         """模式下拉要有内置引擎和桌面端两个选项。"""
-        option = next(o for o in config.config['global_configs']
-                      if o.name == '手机投屏')
+        option = self._merged_option()
         mode = option.config_type['模式']
         self.assertEqual(mode['type'], 'drop_down')
         self.assertEqual(mode['options'], ['内置引擎', '桌面端'])
@@ -109,18 +109,32 @@ class ConfigTest(unittest.TestCase):
 
     def test_phone_mirror_option_keeps_engine_settings(self):
         """合并后内置引擎的设置项都还在(不能因为合并丢了功能)。"""
-        option = next(o for o in config.config['global_configs']
-                      if o.name == '手机投屏')
+        option = self._merged_option()
         for key in ('Enable', '手机', '画面宽度', '帧率', '码率',
                     '配对手机', '启动投屏内核', '下载手机端', '手机端下载地址'):
             self.assertIn(key, option.default_config, f'缺少设置项 {key}')
         self.assertTrue(callable(option.config_type['配对手机']['callback']))
         self.assertTrue(callable(option.config_type['启动投屏内核']['callback']))
 
+    def test_merged_page_has_three_groups(self):
+        """页内用 group 分成编队/手机投屏/远程串流三块卡片。"""
+        option = self._merged_option()
+        groups = {info.get('group') for info in option.config_type.values()
+                  if isinstance(info, dict)}
+        self.assertTrue({'编队', '手机投屏', '远程串流'} <= groups)
+
+    def test_team_dropdowns_are_searchable(self):
+        option = self._merged_option()
+        for key in ('MuMu 编队角色1', 'MuMu 编队角色2', 'MuMu 编队角色3'):
+            self.assertTrue(option.config_type[key].get('searchable'), key)
+
+    def test_manual_team_detect_button_registered(self):
+        button = self._merged_option().config_type['识别当前编队']
+        self.assertEqual(button['type'], 'button')
+        self.assertTrue(callable(button['callback']))
+
     def test_stream_preset_lists_nectarlink(self):
-        option = next(o for o in config.config['global_configs']
-                      if o.name == stream_window.STREAM_CONFIG_NAME)
-        options = option.config_type['Preset']['options']
+        options = self._merged_option().config_type['Preset']['options']
         self.assertIn('NectarLink 手机投屏', options)
 
 

@@ -26,7 +26,7 @@ from ok import Logger
 logger = Logger.get_logger(__name__)
 
 # 与 config.py 的 ConfigOption 名字一致。
-PHONE_MIRROR_CONFIG = '手机投屏'
+PHONE_MIRROR_CONFIG = 'MuMu 安卓 Config'  # 三合一后并入此配置(显示名「手机投屏/远程串流」)
 MODE_DESKTOP = '桌面端'
 
 

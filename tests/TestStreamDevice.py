@@ -52,7 +52,7 @@ class ConfigTest(unittest.TestCase):
     def test_stream_option_defaults(self):
         option = next(o for o in config.config['global_configs']
                       if o.name == stream_window.STREAM_CONFIG_NAME)
-        self.assertFalse(option.default_config['Enable'], '默认必须是关闭(试验性)')
+        self.assertFalse(option.default_config['远控串流Enable'], '默认必须是关闭(试验性)')
         self.assertEqual(option.default_config['Window Title'], '')
         self.assertTrue(option.default_config['Force Pynput'])
 
@@ -64,8 +64,15 @@ class SettingsTest(unittest.TestCase):
 
     def test_reads_values(self):
         global_config = Mock()
-        global_config.get_config.return_value = {'Enable': True, 'Window Title': ' UU远程 ', 'Force Pynput': False}
+        global_config.get_config.return_value = {'远控串流Enable': True, 'Window Title': ' UU远程 ',
+                                                 'Force Pynput': False}
         self.assertEqual(stream_window.stream_window_settings(global_config), (True, 'UU远程', False))
+
+    def test_reads_legacy_enable_key(self):
+        global_config = Mock()
+        global_config.get_config.return_value = {'Enable': True, 'Window Title': ' UU远程 ',
+                                                 'Force Pynput': True}
+        self.assertEqual(stream_window.stream_window_settings(global_config), (True, 'UU远程', True))
 
     def test_missing_option_returns_none(self):
         global_config = Mock()
@@ -81,7 +88,7 @@ class ApplyTest(unittest.TestCase):
     def _global_config(self, enable, title, force_pynput=True, preset='Manual'):
         global_config = Mock()
         global_config.get_config.return_value = {
-            'Enable': enable, 'Preset': preset,
+            '远控串流Enable': enable, 'Preset': preset,
             'Window Title': title, 'Force Pynput': force_pynput}
         return global_config
 

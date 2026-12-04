@@ -7,7 +7,7 @@ from ok import Config, Logger, get_path_relative_to_exe, og
 logger = Logger.get_logger(__name__)
 
 # 手机投屏的配置名(与 config.py 里的 ConfigOption 一致)。
-PHONE_MIRROR_CONFIG = '手机投屏'
+PHONE_MIRROR_CONFIG = 'MuMu 安卓 Config'  # 三合一后并入此配置(显示名「手机投屏/远程串流」)
 # 两种投屏模式(见 src/phone_mirror_config.py)。
 PHONE_MIRROR_MODE_ENGINE = '内置引擎'
 PHONE_MIRROR_MODE_DESKTOP = '桌面端'
