@@ -48,6 +48,14 @@ class KeyMappingTest(unittest.TestCase):
             self.assertFalse(task.send_key('q'))
         task.executor.interaction.send_key.assert_not_called()
 
+    def test_unmapped_custom_liberation_key_is_skipped(self):
+        # 用户把大招绑到自定义键时, 它不在 CALIBRATION_KEYS 里, 但一样必须
+        # 有触点映射; 否则按键被静默吞掉, 表现就是"满能量不放大招"。
+        task = self._task()
+        with patch.object(keymap, 'lookup', return_value=None):
+            self.assertFalse(task.send_key('c'))
+        task.executor.interaction.send_key.assert_not_called()
+
     def test_mapped_semantic_key_goes_to_touch(self):
         task = self._task()
         with patch.object(keymap, 'CALIBRATION_KEYS',

@@ -9,11 +9,16 @@
 
 本模块提供脚本级入口: 借 ``og.executor`` 上现成的 task 实例(正在跑的
 ``current_task``, 或启动时预创建的 onetime task)在 executor 线程上跑一次识别,
-把结果写回「MuMu 编队角色1/2/3」下拉。复用实例而不是重写画面/触点逻辑,
-行为与自动识别完全一致; 走 executor.submit 是为了不和任务线程抢抓屏后端。
+把结果写回「MuMu 编队角色1/2/3」下拉和旧版「MuMu 编队」文本框。复用实例而不是
+重写画面/触点逻辑, 行为与自动识别完全一致; 走 executor.submit 是为了不和
+任务线程抢抓屏后端。
+
+识别失败不会静默: 会带着具体原因弹通知, 并写到日志。
 """
 
-import time
+from ok import Logger
+
+logger = Logger.get_logger(__name__)
 
 
 def pick_task(executor):
@@ -35,7 +40,7 @@ def detect_once(task, keymap_save=None, wait_seconds=0.3):
       * 复位 ``_android_reveal_done`` —— 否则第二次点按钮直接被守卫挡掉;
       * 清掉 ``_android_team_lock`` 与手填编队 —— reveal 开头会跳过已锁定/
         已手填的情况, 手动识别就是要覆盖它们;
-      * 用 ``keymap_save`` 注入临时切人键映射(测试用), 生产走真实模块。
+      * 清空上次失败原因, 失败时从 ``_android_detect_last_error`` 读具体原因。
     """
     if task is None:
         return None
@@ -43,6 +48,7 @@ def detect_once(task, keymap_save=None, wait_seconds=0.3):
         keymap_save({'1': (0.89, 0.27), '2': (0.90, 0.37)})
     task._android_reveal_done = False
     task._android_team_lock = None
+    task._android_detect_last_error = ''
     # 临时清空手填编队, 让 reveal 不被 android_configured_team() 短路。
     cfg = getattr(task, 'android_config', None)
     saved = None
@@ -60,10 +66,12 @@ def detect_once(task, keymap_save=None, wait_seconds=0.3):
 
 
 def write_back(identity, config, display_name):
-    """把 canonical 编队名转成官方显示名写回三个下拉。
+    """把识别结果写回 MuMu 编队设置并落盘。
 
-    canonical 名(如 Labels.char_yuanwu)下拉显示不出, 必须用
-    ``canonical_display_name`` 转成官方名(如 Yuanwu)。返回值是写回的下拉值。
+    新界面用三个下拉(``MuMu 编队角色1/2/3``), 旧界面用逗号串(``MuMu 编队``)。
+    两处都写, 用户在哪看都能看到识别结果; 实际生效优先级仍是三个下拉。
+    canonical 名(如 Labels.char_yuanwu)必须先用 ``canonical_display_name``
+    转成官方名(如 Yuanwu), 否则下拉显示不出。
     """
     if not identity or config is None:
         return []
@@ -74,22 +82,54 @@ def write_back(identity, config, display_name):
         value = str(canonical_display_name(canonical)) if canonical else ''
         config[f'MuMu 编队角色{index + 1}'] = value
         written.append(value)
+    config['MuMu 编队'] = ','.join(value for value in written if value)
+    # 正常配置是 ok.util.config.Config, __setitem__ 已经会 save_file();
+    # 这里再显式落一次, 兼容普通 dict/自定义配置对象, 保证"识别完自动填好"
+    # 在重启后仍然在。
+    save = getattr(config, 'save_file', None)
+    if callable(save):
+        save()
     return written
 
 
-def submit_manual_detect(name='manual detect android team'):
+def _notify(ok, message):
+    """把识别结果送到界面通知(跨线程由框架事件总线调度回 Qt 主线程)。"""
+    title = '编队识别成功' if ok else '编队识别失败'
+    try:
+        from ok.core.events import communicate
+        communicate.notification.emit(message, title, not ok, False, None, None, None)
+    except Exception as e:
+        logger.debug(f'编队识别通知发送失败: {e}')
+
+
+def submit_manual_detect(name='manual detect android team', on_done=None):
     """脚本级入口: 提交识别 job 到 executor 线程, 返回 (ok, message)。
 
     按钮回调在 Qt 线程, 不能直接调 next_frame()/sleep() —— 会和任务线程抢
     抓屏后端(CaptureBusyException)。这里只提交, 识别与写回都在 job 里做。
+    真正的成功/失败通过 ``on_done`` 和界面通知回报, 提交阶段只回报"已开始"。
     """
+
+    def report(ok, message):
+        logger.info(f'手动识别编队: {message}')
+        if callable(on_done):
+            try:
+                on_done(ok, message)
+            except Exception as e:
+                logger.debug(f'手动识别编队回调失败: {e}')
+        _notify(ok, message)
+
     try:
         from ok import og
     except Exception as e:
-        return False, f'拿不到全局对象: {e}'
+        message = f'拿不到全局对象: {e}'
+        report(False, message)
+        return False, message
     executor = getattr(og, 'executor', None)
     if executor is None:
-        return False, '任务执行器还没就绪, 请先启动一次任务'
+        message = '任务执行器还没就绪, 请先启动一次任务'
+        report(False, message)
+        return False, message
 
     def job():
         task = pick_task(executor)
@@ -99,7 +139,8 @@ def submit_manual_detect(name='manual detect android team'):
             return False, '当前不是手机投屏模式, 手动识别只用于手机投屏'
         identity = detect_once(task)
         if not identity or not any(identity):
-            return False, '这帧没认出队伍头像, 请在主界面/队伍栏清晰时再点一次'
+            reason = getattr(task, '_android_detect_last_error', '') or '这帧没认出队伍头像'
+            return False, f'识别失败: {reason}；请在主界面/队伍栏清晰时再点一次'
         try:
             from src.char.CharFactory import canonical_display_name
             config = task.android_config
@@ -108,10 +149,17 @@ def submit_manual_detect(name='manual detect android team'):
             written = write_back(identity, config, canonical_display_name)
         except Exception as e:
             return False, f'写回编队配置失败: {e}'
-        return True, '已识别编队: ' + ', '.join(v for v in written if v)
+        return True, '已识别并填入 MuMu 编队: ' + ', '.join(v for v in written if v)
+
+    def wrapped_job():
+        ok, message = job()
+        report(ok, message)
+        return ok, message
 
     try:
-        executor.submit(job, name=name)
+        executor.submit(wrapped_job, name=name)
     except Exception as e:
-        return False, f'提交识别任务失败: {e}'
-    return True, '识别已在后台开始, 请看日志「安卓编队锁定」'
+        message = f'提交识别任务失败: {e}'
+        report(False, message)
+        return False, message
+    return True, '识别已在后台开始, 结果会弹窗提示'

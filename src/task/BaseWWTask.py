@@ -115,6 +115,13 @@ ANDROID_TEAM_RECHECK_INTERVAL = 15  # 已锁定后复检间隔(秒), 用于自�
 # 自动识别阈值: 手游头像构图与 PC 模板不同, 低阈值必然张冠李戴(实测 0.6 时
 # 同一队读出 渊武/仇远/漂泊者 乱串), 提到 0.72 只接受高置信匹配。
 ANDROID_DETECT_THRESHOLD = 0.72
+# 手机投屏分辨率低(实测画面被压到 720p 甚至更低), 头像模板匹配分数整体下降。
+# 固定 0.72 会把正确角色也判成 None。改用"多尺度 + 分层阈值": 先用原阈值挑
+# 高置信结果, 没有足够头像再逐步放宽; 放宽时要求第一名明显优于第二名,
+# 避免低清画面把相似头像张冠李戴。
+ANDROID_TEAM_BAR_SCALES = (0.58, 0.52, 0.64, 0.46)
+ANDROID_DETECT_THRESHOLDS = (0.72, 0.62, 0.55)
+ANDROID_DETECT_MIN_MARGIN = 0.04  # 放宽阈值时第一名至少要比第二名高这么多
 f_white_color = {
     'r': (235, 255),  # Red range
     'g': (235, 255),  # Green range
@@ -299,13 +306,16 @@ class BaseWWTask(BaseTask):
                 # 游戏只认触点。没校准的键以前会静默发 Android keyevent /
                 # PC 键盘事件, 两个都打不到手机上, 角色连招只剩普攻可用。
                 # 明确提示一次并直接返回 False, 让切人逻辑不要推进下标。
-                if key in calibration_keys and keymap.lookup(key) is None:
+                # 不能只查校准表里的固定名字: 用户把大招改成自定义键时,
+                # 那个键不在表里, 以前会静默发 Android keyevent(白按),
+                # 表现为"满能量但不放大招"。这里统一查实际映射。
+                if keymap.lookup(key) is None:
                     if key not in _PHONE_MIRROR_UNMAPPED_WARNED:
                         _PHONE_MIRROR_UNMAPPED_WARNED.add(key)
                         logger.warning(
                             f'手机投屏: 键 {key} 未校准, 这次按键已跳过。'
                             '请在「手机投屏/远程串流」->「校准键位」里点一次, '
-                            '否则角色连招/声骸技能不会生效')
+                            '否则角色连招/声骸技能/大招不会生效')
                     return False
             except Exception:
                 semantic = False
@@ -1691,7 +1701,8 @@ class BaseWWTask(BaseTask):
         return None
 
     def find_best_match_in_box_with_frame(self, box, to_find, threshold, frame,
-                                          use_gray_scale=False, canny_lower=0, canny_higher=0):
+                                          use_gray_scale=False, canny_lower=0, canny_higher=0,
+                                          limit=1):
         """在**指定画面**上找置信度最高的特征。
 
         框架的 ``find_best_match_in_box`` 没有 frame 参数, 只能在主帧上匹配;
@@ -1703,19 +1714,20 @@ class BaseWWTask(BaseTask):
         画布尺寸必须与主帧一致(android_team_bar_snapshot 用 zeros_like 保证),
         否则 FeatureSet.check_size 会清空特征缓存并重载全部模板。
         """
-        max_conf = 0
-        max_box = None
+        matches = []
         for feature_name in to_find:
             feature = self.find_one(feature_name, box=box, threshold=threshold,
                                     use_gray_scale=use_gray_scale,
                                     canny_lower=canny_lower, canny_higher=canny_higher,
                                     frame=frame)
-            if feature and feature.confidence > max_conf:
-                max_conf = feature.confidence
-                max_box = feature
-        return max_box
+            if feature:
+                matches.append(feature)
+        matches.sort(key=lambda item: item.confidence, reverse=True)
+        if limit == 1:
+            return matches[0] if matches else None
+        return matches[:limit]
 
-    def android_team_bar_snapshot(self):
+    def android_team_bar_snapshot(self, scale=None):
         """把手游右上角队伍栏缩放到 PC 头像尺度(不做逐帧模板匹配的预处理)。
 
         手游圆形头像直径约 110px@1920x1080, 是 PC 头像(约 64px)的 1.7 倍,
@@ -1736,13 +1748,15 @@ class BaseWWTask(BaseTask):
         crop = frame[py1:py2, px1:px2]
         if crop.size == 0:
             return None, []
-        scale = ANDROID_TEAM_BAR_SCALE
+        scale = ANDROID_TEAM_BAR_SCALE if scale is None else float(scale)
         small = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         canvas = np.zeros_like(frame)
         ch, cw = small.shape[:2]
         canvas[py1:py1 + ch, px1:px1 + cw] = small
         boxes = []
-        half = int(40 * sh / 1080)  # 搜索框半径: 缩放后头像半径约 32px + 余量
+        # 搜索框半径随缩放一起变: 0.46 倍时头像更小, 还用固定半径会把相邻
+        # 头像也框进来, 低清画面更容易张冠李戴。
+        half = max(12, int(40 * sh / 1080 * scale / ANDROID_TEAM_BAR_SCALE))
         center_x = px1 + (0.909 * sw - px1) * scale
         for slot_y in ANDROID_CHAR_SLOT_CENTER_Y:
             center_y = py1 + (slot_y * sh - py1) * scale
@@ -1750,18 +1764,58 @@ class BaseWWTask(BaseTask):
                              name='android_char_slot'))
         return canvas, boxes
 
+    def _set_android_detect_error(self, reason):
+        """记下本次识别失败原因, 供手动识别按钮回报给用户。"""
+        self._android_detect_last_error = reason
+        self.log_debug(f'手机投屏编队识别: {reason}')
+
     def _android_visible_team_portraits(self):
-        """读出当前画面上能看到的队伍头像(槽位顺序同 ANDROID_CHAR_SLOT_CENTER_Y)。"""
-        canvas, boxes = self.android_team_bar_snapshot()
-        if canvas is None or not boxes:
-            return None
+        """读出当前画面上能看到的队伍头像(槽位顺序同 ANDROID_CHAR_SLOT_CENTER_Y)。
+
+        低清投屏下头像模板分数普遍偏低, 单一 0.72 阈值 + 单一 0.58 缩放会
+        把正确角色判成 None。这里按多组缩放/阈值挑"识别到的头像最多且平均
+        置信度最高"的一组；放宽阈值时还要求第一名明显优于第二名, 宁可报
+        失败也不猜角色。
+        """
         from src.char.CharFactory import char_names
-        found = []
-        for box in boxes:
-            matched = self.find_best_match_in_box_with_frame(
-                box, char_names, ANDROID_DETECT_THRESHOLD, canvas)
-            found.append(matched.name if matched else None)
-        return tuple(found)
+        best = None
+        best_conf = -1.0
+        for scale in ANDROID_TEAM_BAR_SCALES:
+            canvas, boxes = self.android_team_bar_snapshot(scale=scale)
+            if canvas is None or not boxes:
+                continue
+            for threshold in ANDROID_DETECT_THRESHOLDS:
+                found = []
+                confidence_sum = 0.0
+                for box in boxes:
+                    matches = self.find_best_match_in_box_with_frame(
+                        box, char_names, threshold, canvas, limit=2)
+                    if not matches:
+                        found.append(None)
+                        continue
+                    top = matches[0]
+                    # 低阈值下相似头像容易误判, 必须第一名明显胜出才接受。
+                    if (threshold < ANDROID_DETECT_THRESHOLD and len(matches) > 1
+                            and top.confidence - matches[1].confidence
+                            < ANDROID_DETECT_MIN_MARGIN):
+                        found.append(None)
+                        continue
+                    found.append(top.name)
+                    confidence_sum += top.confidence
+                names = [name for name in found if name]
+                if len(names) >= 2 and len(set(names)) == len(names):
+                    score = confidence_sum / len(names)
+                    if score > best_conf:
+                        best_conf, best = score, tuple(found)
+                if best is not None and threshold == ANDROID_DETECT_THRESHOLD:
+                    break  # 高置信结果已经够用, 不再放宽
+            if best is not None and best_conf >= ANDROID_DETECT_THRESHOLD:
+                break
+        if best is None:
+            self._set_android_detect_error('队伍栏头像不足两个或置信度太低')
+            return None
+        self._android_detect_last_error = ''
+        return best
 
     def android_detect_team_identity_reveal(self):
         """手机投屏专用: 只显示两个头像时, 点一次键露出第三人并确认当前角色。
@@ -1787,11 +1841,14 @@ class BaseWWTask(BaseTask):
         self._android_reveal_done = True
         try:
             from src import phone_mirror_keymap as keymap
-        except Exception:
+        except Exception as e:
+            self._set_android_detect_error(f'键位模块不可用: {e}')
             return None
         switch_key = next((k for k in ('1', '2') if keymap.lookup(k) is not None), None)
         if switch_key is None:
-            self.log_warning('手机投屏: 没校准切人键 1/2, 无法用图像确认第三位队友')
+            reason = '没校准切人键 1/2, 无法用图像确认第三位队友'
+            self._set_android_detect_error(reason)
+            self.log_warning('手机投屏: ' + reason)
             return None
 
         before = self._android_visible_team_portraits()
@@ -1799,6 +1856,7 @@ class BaseWWTask(BaseTask):
             return None
         seen_before = [name for name in before if name]
         if len(set(seen_before)) < 2:
+            self._set_android_detect_error(f'切人前只认出 {len(set(seen_before))} 个不同头像')
             return None
         self.send_key(switch_key, after_sleep=0.2)
         try:
@@ -1813,7 +1871,9 @@ class BaseWWTask(BaseTask):
         appeared = [n for n in seen_after if n not in seen_before]
         common = [n for n in seen_after if n in seen_before]
         if len(disappeared) != 1 or len(common) != 1 or not appeared:
-            self.log_debug(f'手机投屏编队图像确认失败: before={before} after={after}')
+            reason = f'按切人键后头像变化不符合预期(before={before}, after={after})'
+            self._set_android_detect_error(reason)
+            self.log_debug('手机投屏编队图像确认失败: ' + reason)
             return None
         identity = list(after)
         missing = list(disappeared)
@@ -1821,12 +1881,14 @@ class BaseWWTask(BaseTask):
             if identity[i] is None and missing:
                 identity[i] = missing.pop(0)
         if any(name is None for name in identity):
+            self._set_android_detect_error('切人后仍有空槽位, 无法确认完整三人编队')
             return None
         identity = tuple(identity)
         self._android_team_lock = identity
         self._android_team_recheck_at = time.time()
         self._android_current_index = identity.index(common[0])
         self._log_android_team_lock(identity, None)
+        self._android_detect_last_error = ''
         self.log_info(f'手机投屏编队图像确认: 按 {switch_key} 后出现 {appeared[0]}, '
                       f'消失 {disappeared[0]}, 当前 {common[0]} '
                       f'(槽位 {self._android_current_index})')

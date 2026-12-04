@@ -1,0 +1,59 @@
+"""手机投屏低清画面下大招可用判定的回归测试。"""
+
+import os
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+WORK = os.environ.get('OKWW_WORK', r"C:/Users/Jn/AppData/Local/ok-ww/data/apps/ok-ww/working")
+os.chdir(WORK)
+sys.path.insert(0, WORK)
+
+from src import text_white_color  # noqa: E402
+from src.task.BaseCombatTask import (  # noqa: E402
+    PHONE_MIRROR_LIB_READY_THRESHOLD, PHONE_MIRROR_WHITE_TOLERANCE, BaseCombatTask,
+)
+
+
+class HighlightTest(unittest.TestCase):
+
+    def _task(self, phone_mirror):
+        task = object.__new__(BaseCombatTask)
+        task.touch = SimpleNamespace(is_phone_mirror=phone_mirror)
+        task.get_box_by_name = Mock(return_value='box_liberation')
+        task.calculate_color_percentage = Mock(return_value=0.1)
+        return task
+
+    def test_phone_mirror_widens_white_range(self):
+        task = self._task(True)
+        self.assertEqual(task.box_highlighted('liberation'), 1)
+        color = task.calculate_color_percentage.call_args[0][0]
+        self.assertEqual(color['r'][0],
+                         max(0, text_white_color['r'][0] - PHONE_MIRROR_WHITE_TOLERANCE))
+        self.assertEqual(color['b'][1], min(255, text_white_color['b'][1] + PHONE_MIRROR_WHITE_TOLERANCE))
+
+    def test_pc_keeps_strict_white_range(self):
+        task = self._task(False)
+        task.box_highlighted('liberation')
+        color = task.calculate_color_percentage.call_args[0][0]
+        self.assertEqual(color, text_white_color)
+
+
+class LibPortraitTest(unittest.TestCase):
+
+    def test_phone_mirror_uses_lower_template_threshold(self):
+        task = object.__new__(BaseCombatTask)
+        task.touch = SimpleNamespace(is_phone_mirror=True)
+        char = SimpleNamespace(is_current_char=False, ring_index=0,
+                               _liberation_available=False, __str__=lambda self: 'char')
+        task.chars = [char]
+        task.get_box_by_name = Mock(return_value='lib_mark_char_1')
+        task.find_one = Mock(return_value=None)
+        task.update_lib_portrait_icon()
+        self.assertEqual(task.find_one.call_args.kwargs['threshold'],
+                         PHONE_MIRROR_LIB_READY_THRESHOLD)
+
+
+if __name__ == '__main__':
+    unittest.main()

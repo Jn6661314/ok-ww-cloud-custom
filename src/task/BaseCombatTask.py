@@ -26,6 +26,12 @@ cd_regex = re.compile(r'\d{1,2}\.\d')
 # 且元素图标本体(半径 35px)落在环带内孔里, 不会被误计成弧。
 ANDROID_CON_BOX = (1385, 1875, 1595, 2085)  # (x1, y1, x2, y2) @3840x2160
 
+# 手机投屏分辨率低 + 视频压缩, 技能图标的"纯白"会被压成 235~250 的灰白。
+# PC 端仍用原来的严格白色区间, 投屏下放宽, 否则 liberation_available() 恒 False,
+# 表现就是"能量满了但角色死活不放大招"。
+PHONE_MIRROR_WHITE_TOLERANCE = 20
+PHONE_MIRROR_LIB_READY_THRESHOLD = 0.66
+
 
 class NotInCombatException(Exception):
     """未处于战斗状态异常。"""
@@ -572,7 +578,11 @@ class BaseCombatTask(CombatCheck):
             return True
 
     def box_highlighted(self, name):
-        current = self.calculate_color_percentage(text_white_color,
+        color = text_white_color
+        if getattr(getattr(self, 'touch', None), 'is_phone_mirror', False):
+            # 低清投屏下纯白会被压成灰白, 严格阈值会把"大招可用"判成不可用。
+            color = widen_color_range(color, PHONE_MIRROR_WHITE_TOLERANCE)
+        current = self.calculate_color_percentage(color,
                                                   self.get_box_by_name(f'box_{name}'))
         if current > 0:
             current = 1
@@ -1212,6 +1222,16 @@ class BaseCombatTask(CombatCheck):
                 self.log_info(f'手机投屏键位: {keymap.describe()}')
                 missing = [name for name, _label in keymap.CALIBRATION_KEYS
                            if keymap.lookup(name) is None]
+                # 用户可能把大招/声骸/共鸣绑到自定义键, 那些键不在校准表里,
+                # 以前既不会提示也不会发触点 —— "满能量不放大招"很难定位。
+                for getter in (self.get_liberation_key, self.get_echo_key,
+                               self.get_resonance_key):
+                    try:
+                        key = getter()
+                    except Exception:
+                        continue
+                    if key and str(key) not in missing and keymap.lookup(key) is None:
+                        missing.append(str(key))
                 if missing:
                     self.log_warning('手机投屏未校准的键: ' + ', '.join(missing)
                                      + '；这些技能在投屏下不会生效，请点「校准键位」补齐')
@@ -1466,7 +1486,10 @@ class BaseCombatTask(CombatCheck):
             char = self.chars[i]
             if not char.is_current_char and char.ring_index >= 0 and not char._liberation_available:
                 box = self.get_box_by_name("lib_mark_char_{}".format(char_index))
-                match = self.find_one(lib_ready_templates[char.ring_index], box=box, threshold=0.8)
+                threshold = 0.8
+                if getattr(getattr(self, 'touch', None), 'is_phone_mirror', False):
+                    threshold = PHONE_MIRROR_LIB_READY_THRESHOLD
+                match = self.find_one(lib_ready_templates[char.ring_index], box=box, threshold=threshold)
                 if match:
                     char._liberation_available = True
                     self.log_debug('checking liberation_available by template {} {}'.format(char, match))

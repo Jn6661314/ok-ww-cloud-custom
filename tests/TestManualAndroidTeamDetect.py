@@ -76,6 +76,19 @@ class WriteBackTest(unittest.TestCase):
                                                   'canonical_b': 'Mornye'}.get(name, name))
         self.assertEqual(written, ['Cartethyia', 'Mornye', ''])
         self.assertEqual(config['MuMu 编队角色3'], '')
+        # 旧版逗号串也要同步, 不然用户在新旧界面看到的是两套编队。
+        self.assertEqual(config['MuMu 编队'], 'Cartethyia,Mornye')
+
+    def test_persists_when_config_supports_save(self):
+        saved = []
+
+        class Config(dict):
+            def save_file(self):
+                saved.append(True)
+
+        config = Config()
+        detect.write_back(('a', 'b', 'c'), config, str)
+        self.assertEqual(len(saved), 1)
 
     def test_no_identity_does_not_touch_config(self):
         config = {'MuMu 编队角色1': 'Keep'}
@@ -94,17 +107,22 @@ class SubmitManualDetectTest(unittest.TestCase):
 
         og = SimpleNamespace(executor=Executor())
         task = SimpleNamespace(touch=SimpleNamespace(is_phone_mirror=True))
+        reports = []
         with patch('ok.og', og), \
                 patch.object(detect, 'pick_task', return_value=task), \
                 patch.object(detect, 'detect_once', return_value=('A', 'B', 'C')), \
-                patch.object(detect, 'write_back', return_value=['A', 'B', 'C']):
+                patch.object(detect, 'write_back', return_value=['A', 'B', 'C']), \
+                patch.object(detect, '_notify', side_effect=lambda ok, message: reports.append((ok, message))):
             with patch.object(task, 'android_config', {}, create=True):
                 ok, message = detect.submit_manual_detect()
+                result = jobs[0][0]()
         self.assertTrue(ok)
         self.assertIn('后台开始', message)
         self.assertEqual(jobs[0][1], 'manual detect android team')
         # 真正执行时不应该在 Qt 线程抓屏。
-        self.assertTrue(callable(jobs[0][0]))
+        self.assertTrue(result[0])
+        self.assertEqual(reports, [(True, result[1])])
+        self.assertIn('MuMu 编队', result[1])
 
     def test_rejects_non_phone_mirror(self):
         jobs = []
@@ -115,12 +133,38 @@ class SubmitManualDetectTest(unittest.TestCase):
 
         og = SimpleNamespace(executor=Executor())
         task = SimpleNamespace(touch=SimpleNamespace(is_phone_mirror=False))
-        with patch('ok.og', og), patch.object(detect, 'pick_task', return_value=task):
+        with patch('ok.og', og), \
+                patch.object(detect, 'pick_task', return_value=task), \
+                patch.object(detect, '_notify') as notify:
             ok, message = detect.submit_manual_detect()
             result = jobs[0]()  # job 仍然依赖上面的 patch, 必须在上下文里执行
         self.assertTrue(ok, '提交本身成功, 失败原因在后台 job 里')
         self.assertFalse(result[0])
         self.assertIn('不是手机投屏', result[1])
+        notify.assert_called_once_with(False, result[1])
+
+    def test_reports_detection_failure_reason(self):
+        jobs = []
+
+        class Executor:
+            def submit(self, job, name=None):
+                jobs.append(job)
+
+        og = SimpleNamespace(executor=Executor())
+        task = SimpleNamespace(
+            touch=SimpleNamespace(is_phone_mirror=True),
+            _android_detect_last_error='队伍栏头像不足两个或置信度太低',
+        )
+        with patch('ok.og', og), \
+                patch.object(detect, 'pick_task', return_value=task), \
+                patch.object(detect, 'detect_once', return_value=None), \
+                patch.object(detect, '_notify') as notify:
+            detect.submit_manual_detect()
+            result = jobs[0]()
+        self.assertFalse(result[0])
+        self.assertIn('识别失败', result[1])
+        self.assertIn('置信度太低', result[1])
+        notify.assert_called_once_with(False, result[1])
 
 
 if __name__ == '__main__':
