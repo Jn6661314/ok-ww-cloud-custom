@@ -9,6 +9,8 @@
 用法: 全局配置 -> 手机投屏 -> 「校准键位」。
 """
 
+import time
+
 import cv2
 
 from ok import Logger
@@ -207,23 +209,78 @@ def _build_dialog_class():
             else:
                 self.list.setCurrentRow(row)
 
-        def _auto_locate(self):
-            """从当前投屏画面识别右下角按钮, 只补还没校准过的键。
+        def _probe_joystick_frame(self, baseline):
+            """按住左下角把半透明摇杆唤出来, 抓一帧再松开。
 
-            识别结果会在画面上圈出来给用户确认; 手工点过的键一律不覆盖,
-            识别不到也只提示, 不猜坐标。普攻也在这里一起填(它不走 send_key)。
+            内置引擎直接发触点; 桌面端(NectarLink)窗口靠 Pynput 鼠标按住。
+            无论哪条路都保证 finally 里抬起, 不把手指/鼠标留在手机上。
             """
+            if self.capture is None or baseline is None:
+                return None
+            h, w = baseline.shape[:2]
+            # 默认摇杆大致在左下 18%/78%; 探测点只用来「唤出」摇杆,
+            # 真正写进键位表的是差分定位出来的中心和半径。
+            fx, fy = int(w * 0.18), int(h * 0.78)
             frame = None
+            if hasattr(self.capture, 'send_touch'):
+                from ok.device.capture_methods.phone_mirror_socket import (
+                    TOUCH_DOWN, TOUCH_UP)
+                to_ratio = getattr(self.capture, 'normalize_ratio', None)
+                if callable(to_ratio):
+                    rx, ry = to_ratio(fx / w, fy / h)
+                else:
+                    rx, ry = fx / w, fy / h
+                self.capture.send_touch(TOUCH_DOWN, rx, ry)
+                try:
+                    time.sleep(0.3)
+                    frame = self.capture.do_get_frame()
+                finally:
+                    self.capture.send_touch(TOUCH_UP, rx, ry)
+                return frame
+
+            getter = getattr(self.capture, 'get_abs_cords', None)
+            if not callable(getter):
+                return None
+            try:
+                abs_x, abs_y = getter(fx, fy)
+            except Exception:
+                return None
+            from pynput import mouse
+            controller = mouse.Controller()
+            controller.position = (abs_x, abs_y)
+            time.sleep(0.05)
+            controller.press(mouse.Button.left)
+            try:
+                time.sleep(0.3)
+                frame = self.capture.do_get_frame()
+            finally:
+                controller.release(mouse.Button.left)
+            return frame
+
+        def _auto_locate(self):
+            """识别右下角技能按钮 + 左下角移动摇杆, 只补还没校准过的键。
+
+            摇杆静止时几乎透明, 会先按住左下角唤出它再抓帧; 识别结果画圈,
+            手工点过的键一律不覆盖, 失败也只提示不猜坐标。
+            """
+            baseline = None
             if self.capture is not None:
                 try:
-                    frame = self.capture.do_get_frame()
+                    baseline = self.capture.do_get_frame()
                 except Exception as e:
                     logger.debug(f'手机投屏: 自动定位取帧失败({e})')
-            if frame is None:
+            if baseline is None:
                 self.hint.setText('还没拿到投屏画面, 等画面出来再点自动定位。')
                 return
             try:
-                result = button_detect.suggest_keymap(frame, self.mapping)
+                result = button_detect.suggest_keymap(baseline, self.mapping)
+                need_joystick = not all(k in self.mapping for k in keymap.DIRECTION_KEYS)
+                if result.joystick is None and need_joystick:
+                    self.hint.setText('正在按住左下角唤出移动摇杆…')
+                    probe = self._probe_joystick_frame(baseline)
+                    if probe is not None:
+                        result = button_detect.suggest_keymap(
+                            probe, self.mapping, baseline=baseline)
             except Exception as e:
                 logger.error(f'手机投屏: 自动定位按钮失败({e})')
                 self.hint.setText(f'自动定位失败: {e}')

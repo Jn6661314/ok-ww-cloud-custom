@@ -95,6 +95,19 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         abs_x, abs_y = self.capture.get_abs_cords(frame_x, frame_y)
         return x_ratio, y_ratio, (frame_x, frame_y), (abs_x, abs_y)
 
+    def _joystick_abs_pair(self, key):
+        """WASD -> 摇杆中心和方向触点在屏幕上的绝对坐标。"""
+        layout = keymap.joystick_layout()
+        name = str(key).strip().lower()
+        if layout is None or name not in layout[3]:
+            return None
+        cx, cy, _radius, points = layout
+        _x, _y, _frame, center = self._abs_point(cx, cy)
+        _x, _y, _frame, direction = self._abs_point(*points[name])
+        if center[0] is None or direction[0] is None:
+            return None
+        return center, direction
+
     def click_ratio(self, x_ratio, y_ratio, down_time=0.05):
         """按校准画面的比例在投屏窗口里点一下(含整体偏移)。"""
         if not self._ensure_foreground():
@@ -162,6 +175,12 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
 
     def send_key(self, key, down_time=0.02):
         """命键位表就点屏幕, 没命中才发真实键盘事件。"""
+        # 方向键是摇杆拖动, 不是点一下方向图标。
+        if str(key).strip().lower() in keymap.DIRECTION_KEYS and self._joystick_abs_pair(key):
+            self.send_key_down(key)
+            time.sleep(max(down_time, 0.02))
+            self.send_key_up(key)
+            return True
         point = keymap.lookup(key)
         if point is not None:
             return self.click_ratio(point[0], point[1], down_time=max(down_time, 0.02))
@@ -171,13 +190,22 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
 
     def send_key_down(self, key):
         """工坊角色代码里的长按技能/方向轴: 按住已校准的触点。"""
-        point = keymap.lookup(key)
-        if point is None:
-            if not self._ensure_foreground():
-                return False
-            return super().send_key_down(key)
         if not self._ensure_foreground():
             return False
+        pair = self._joystick_abs_pair(key)
+        if pair is not None:
+            center, direction = pair
+            from pynput import mouse
+            controller = mouse.Controller()
+            controller.position = center
+            time.sleep(0.02)
+            controller.press(mouse.Button.left)
+            controller.position = direction
+            self._held_key = (key, direction)
+            return True
+        point = keymap.lookup(key)
+        if point is None:
+            return super().send_key_down(key)
         ox, oy = self._ratio_offset()
         x_ratio = min(1.0, max(0.0, float(point[0]) + ox))
         y_ratio = min(1.0, max(0.0, float(point[1]) + oy))
@@ -195,7 +223,17 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         return True
 
     def send_key_up(self, key):
-        if self._held_key != key:
+        held = self._held_key
+        if isinstance(held, tuple):
+            if held[0] != key:
+                if not self._ensure_foreground():
+                    return False
+                return super().send_key_up(key)
+            self._held_key = None
+            from pynput import mouse
+            mouse.Controller().release(mouse.Button.left)
+            return True
+        if held != key:
             if not self._ensure_foreground():
                 return False
             return super().send_key_up(key)
@@ -208,5 +246,5 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         if self._held is not None:
             self.mouse_up()
         if self._held_key is not None:
-            key, self._held_key = self._held_key, None
-            self.send_key_up(key)
+            held, self._held_key = self._held_key, None
+            self.send_key_up(held[0] if isinstance(held, tuple) else held)

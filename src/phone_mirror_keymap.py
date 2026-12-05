@@ -64,6 +64,12 @@ CALIBRATION_KEYS = [
     ('y', '锁敌 Y'),
     # 普攻不是 send_key, 但同样需要屏幕坐标; 自动定位会填它, 手动也能点。
     ('attack', '普攻按钮'),
+    # 移动摇杆的四个方向。手游只认触点, w/a/s/d 的 keydown/keyup 会变成
+    # 「按住摇杆中心 -> 拖到对应方向 -> 松开」, 不是点一下方向键。
+    ('w', '摇杆 上 W'),
+    ('a', '摇杆 左 A'),
+    ('s', '摇杆 下 S'),
+    ('d', '摇杆 右 D'),
 ]
 
 # 没校准过的机器至少要有「返回/菜单」: 这个按钮的位置是固定的(左上角),
@@ -235,6 +241,36 @@ def lookup(key):
     if key is None:
         return None
     return load().get(normalize_key(key))
+
+
+# 移动摇杆四方向。单独列出来是为了输入层做「按住中心 -> 拖动 -> 松开」,
+# 而不是像技能那样在图标上点一下。
+DIRECTION_KEYS = ('w', 'a', 's', 'd')
+
+# 方向触点离摇杆中心的距离(占半径比例)。太靠边容易滑出摇杆判定区, 太靠
+# 中心位移不够, 游戏会判成没推动。
+JOYSTICK_DRAG_RATIO = 0.65
+
+
+def joystick_layout():
+    """从四个方向校准点反推摇杆 (中心x, 中心y, 半径, {方向: 点})。
+
+    四个方向点必须都已校准; 缺一个就返回 None, 输入层回退成普通按键,
+    避免用三个点猜出来的中心把角色带跑偏。
+    """
+    points = {}
+    for key in DIRECTION_KEYS:
+        point = lookup(key)
+        if point is None:
+            return None
+        points[key] = (float(point[0]), float(point[1]))
+    cx = sum(p[0] for p in points.values()) / len(points)
+    cy = sum(p[1] for p in points.values()) / len(points)
+    radius = sum(((p[0] - cx) ** 2 + (p[1] - cy) ** 2) ** 0.5
+                 for p in points.values()) / len(points)
+    if not (0.01 <= radius <= 0.25):
+        return None
+    return cx, cy, radius, points
 
 
 def load_offset():

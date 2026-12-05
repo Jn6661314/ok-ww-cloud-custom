@@ -8,7 +8,7 @@
 import os
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
@@ -20,6 +20,9 @@ for path in (WORK, CUSTOM):
     if path not in sys.path:
         sys.path.insert(0, path)
 
+from ok.device.capture_methods.phone_mirror_socket import (  # noqa: E402
+    TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP)
+from ok.device.interaction_methods.phone_mirror import PhoneMirrorInteraction  # noqa: E402
 from src import phone_mirror_button_detect as detect  # noqa: E402
 from src import phone_mirror_keymap as keymap  # noqa: E402
 from src import phone_mirror_keymap_ui as keymap_ui  # noqa: E402
@@ -38,7 +41,7 @@ BUTTONS = {
 }
 
 
-def make_frame():
+def make_frame(with_joystick=False):
     frame = np.full((H, W, 3), 42, dtype=np.uint8)
     for kind, (xr, yr, radius) in BUTTONS.items():
         x, y = int(xr * W), int(yr * H)
@@ -46,6 +49,9 @@ def make_frame():
         if kind == 'r':
             # 共鸣解放外圈的橙/红能量环。
             cv2.circle(frame, (x, y), int(radius * 1.6), (0, 90, 255), 6, cv2.LINE_AA)
+    if with_joystick:
+        cv2.circle(frame, (int(0.18 * W), int(0.78 * H)),
+                   int(0.09 * H), (110, 110, 110), -1, cv2.LINE_AA)
     return frame
 
 
@@ -97,8 +103,69 @@ class AutoLocateTest(unittest.TestCase):
         self.assertTrue(np.array_equal(frame, before))
         self.assertFalse(np.array_equal(drawn, before))
 
+    def test_joystick_is_located_from_press_diff(self):
+        baseline = make_frame()
+        pressed = make_frame(with_joystick=True)
+        joystick = detect.detect_joystick(pressed, baseline)
+        self.assertIsNotNone(joystick)
+        cx, cy, radius = joystick
+        self.assertAlmostEqual(cx / W, 0.18, delta=0.02)
+        self.assertAlmostEqual(cy / H, 0.78, delta=0.02)
+        self.assertAlmostEqual(radius / H, 0.09, delta=0.02)
+
+    def test_suggests_wasd_around_joystick(self):
+        baseline = make_frame()
+        pressed = make_frame(with_joystick=True)
+        mapping, joystick = detect.suggest_joystick_keymap(
+            pressed, baseline=baseline)
+        self.assertIsNotNone(joystick)
+        self.assertEqual(set(mapping), {'w', 'a', 's', 'd'})
+        self.assertAlmostEqual(mapping['w'][0], 0.18, delta=0.02)
+        self.assertLess(mapping['w'][1], 0.78)
+        self.assertGreater(mapping['s'][1], 0.78)
+        self.assertLess(mapping['a'][0], 0.18)
+        self.assertGreater(mapping['d'][0], 0.18)
+
+    def test_joystick_suggestion_keeps_manual_keys(self):
+        pressed = make_frame(with_joystick=True)
+        mapping, _ = detect.suggest_joystick_keymap(
+            pressed, existing={'w': (0.01, 0.02)}, baseline=make_frame())
+        self.assertNotIn('w', mapping)
+        self.assertIn('d', mapping)
+
+    def test_joystick_layout_requires_all_four_directions(self):
+        points = {'w': (0.2, 0.6), 'a': (0.1, 0.7),
+                  's': (0.2, 0.8), 'd': (0.3, 0.7)}
+        with patch.object(keymap, 'lookup', side_effect=points.get):
+            layout = keymap.joystick_layout()
+        self.assertAlmostEqual(layout[0], 0.2)
+        self.assertAlmostEqual(layout[1], 0.7)
+        self.assertAlmostEqual(layout[2], 0.1)
+        points.pop('d')
+        with patch.object(keymap, 'lookup', side_effect=points.get):
+            self.assertIsNone(keymap.joystick_layout())
+
+    def test_direction_key_down_drags_joystick(self):
+        points = {'w': (0.2, 0.6), 'a': (0.1, 0.7),
+                  's': (0.2, 0.8), 'd': (0.3, 0.7)}
+        capture = Mock()
+        capture.normalize_ratio = lambda x, y: (x, y)
+        interaction = PhoneMirrorInteraction(capture)
+        with patch.object(keymap, 'lookup', side_effect=points.get), \
+                patch.object(keymap, 'load_offset', return_value=(0.0, 0.0)):
+            self.assertTrue(interaction.send_key_down('w'))
+            self.assertTrue(interaction.send_key_up('w'))
+        self.assertEqual(capture.send_touch.call_args_list, [
+            call(TOUCH_DOWN, 0.2, 0.7),
+            call(TOUCH_MOVE, 0.2, 0.6),
+            call(TOUCH_UP, 0.2, 0.6),
+        ])
+
     def test_calibration_ui_exposes_auto_locate(self):
-        self.assertIn('attack', dict(keymap.CALIBRATION_KEYS))
+        keys = dict(keymap.CALIBRATION_KEYS)
+        self.assertIn('attack', keys)
+        for key in keymap.DIRECTION_KEYS:
+            self.assertIn(key, keys)
         dialog_class = keymap_ui._build_dialog_class()
         self.assertTrue(hasattr(dialog_class, '_auto_locate'))
 

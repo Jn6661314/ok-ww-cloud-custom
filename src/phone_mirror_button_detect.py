@@ -44,6 +44,15 @@ RING_SCORE_MIN = 0.08
 GROUP_X_RATIO = 0.20
 GROUP_Y_RATIO = 0.18
 
+# 左下角移动摇杆。静止时它是半透明圆盘, 很多机型/画面下几乎看不见;
+# 校准窗口会先按一下左下角把它「唤出来」, 再用按下前后的差分定位。
+JOYSTICK_X_MAX = 0.45
+JOYSTICK_Y_MIN = 0.55
+JOYSTICK_RADIUS_MIN_RATIO = 0.04
+JOYSTICK_RADIUS_MAX_RATIO = 0.16
+JOYSTICK_DRAG_RATIO = 0.65
+JOYSTICK_DIFF_THRESHOLD = 16
+
 
 @dataclass
 class ButtonCandidate:
@@ -69,6 +78,8 @@ class DetectionResult:
     mapping: dict = field(default_factory=dict)
     candidates: list = field(default_factory=list)
     reasons: list = field(default_factory=list)
+    # 摇杆定位成功时为 (中心x, 中心y, 半径) 像素坐标; 失败为 None。
+    joystick: tuple = None
 
 
 def _white_mask(frame, h, w):
@@ -203,11 +214,88 @@ def assign_button_kinds(candidates, frame_w, frame_h):
                        if c.kind in ('r', 'q', 'e', 'space')]
 
 
-def suggest_keymap(frame, existing=None, overwrite=False):
+def detect_joystick(frame, baseline=None):
+    """定位左下角移动摇杆 (中心x, 中心y, 半径)。
+
+    静止时摇杆在很多机型上几乎不可见, 所以 ``baseline`` 必须传「按下去之前」
+    的一帧, 与正在按住摇杆的 ``frame`` 做差分。没有 baseline 时明确返回 None,
+    不做静态圆环猜测(实机上会把草地/地形误判成摇杆)。
+    """
+    if frame is None:
+        return None
+    frame = np.asarray(frame)
+    if frame.ndim != 3:
+        return None
+    h, w = frame.shape[:2]
+    x_max, y_min = int(w * JOYSTICK_X_MAX), int(h * JOYSTICK_Y_MIN)
+    r_min = max(12, int(h * JOYSTICK_RADIUS_MIN_RATIO))
+    r_max = int(h * JOYSTICK_RADIUS_MAX_RATIO)
+
+    if baseline is not None:
+        base = np.asarray(baseline)
+        if base.ndim == 3 and base.shape[:2] == (h, w):
+            gray_a = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            gray_b = cv2.cvtColor(base, cv2.COLOR_BGR2GRAY)
+            diff = cv2.absdiff(gray_a, gray_b)
+            mask = np.zeros_like(diff)
+            mask[y_min:, :x_max] = 255
+            _, binary = cv2.threshold(diff, JOYSTICK_DIFF_THRESHOLD, 255,
+                                      cv2.THRESH_BINARY)
+            binary = cv2.bitwise_and(binary, mask)
+            kernel = cv2.getStructuringElement(
+                cv2.MORPH_ELLIPSE, (max(5, int(h * 0.008)) | 1,) * 2)
+            binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
+            contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL,
+                                           cv2.CHAIN_APPROX_SIMPLE)
+            hits = []
+            for contour in contours:
+                area = cv2.contourArea(contour)
+                if area < r_min * r_min * 0.5:
+                    continue
+                (cx, cy), radius = cv2.minEnclosingCircle(contour)
+                if not (r_min <= radius <= r_max):
+                    continue
+                if not (0.02 * w <= cx <= x_max and y_min <= cy <= 0.98 * h):
+                    continue
+                circularity = 4 * np.pi * area / max(1.0, cv2.arcLength(contour, True) ** 2)
+                hits.append((circularity * area, cx, cy, radius))
+            if hits:
+                _, cx, cy, radius = max(hits, key=lambda item: item[0])
+                return (float(cx), float(cy), float(radius))
+
+    # 不做静态 Hough 猜测: 实机验证过, 草地/地形里的小圆会被当成摇杆,
+    # 然后 WASD 被写到完全错误的位置。必须靠按下前后的差分确认。
+    return None
+
+
+def suggest_joystick_keymap(frame, existing=None, overwrite=False, baseline=None):
+    """从摇杆中心/半径推出 W/A/S/D 四个方向触点(比例坐标)。"""
+    joystick = detect_joystick(frame, baseline)
+    if joystick is None:
+        return {}, None
+    cx, cy, radius = joystick
+    h, w = np.asarray(frame).shape[:2]
+    offset = radius * JOYSTICK_DRAG_RATIO
+    points = {
+        'w': (cx, cy - offset),
+        's': (cx, cy + offset),
+        'a': (cx - offset, cy),
+        'd': (cx + offset, cy),
+    }
+    mapping = {}
+    for key, (x, y) in points.items():
+        if not overwrite and existing and key in existing:
+            continue
+        mapping[key] = (round(x / w, 4), round(y / h, 4))
+    return mapping, joystick
+
+
+def suggest_keymap(frame, existing=None, overwrite=False, baseline=None):
     """从一帧画面给出可直接落盘的键位建议。
 
     ``existing`` 里已有的键默认保留(用户手工点过的永远优先), ``overwrite=True``
     才允许覆盖。返回 ``DetectionResult``; 识别不到时 ``mapping`` 为空而不抛错。
+    ``baseline`` 是按下摇杆之前的帧, 用于把半透明摇杆从差分里找出来。
     """
     result = DetectionResult()
     if frame is None:
@@ -218,15 +306,10 @@ def suggest_keymap(frame, existing=None, overwrite=False):
         result.reasons.append('画面格式不支持')
         return result
     h, w = frame.shape[:2]
+
     candidates = detect_button_candidates(frame)
-    if not candidates:
-        result.reasons.append('右下角没找到足够的白色图标')
-        return result
-    kinds = assign_button_kinds(candidates, w, h)
     result.candidates = candidates
-    if not kinds:
-        result.reasons.append('图标位置不符合右下角技能布局')
-        return result
+    kinds = assign_button_kinds(candidates, w, h) if candidates else []
     labels = {'attack': '普攻', 'r': '共鸣解放', 'q': '声骸技能',
               'e': '共鸣技能', 'space': '跳跃'}
     for cand in kinds:
@@ -237,8 +320,24 @@ def suggest_keymap(frame, existing=None, overwrite=False):
             continue
         result.mapping[key] = (round(cand.x / w, 4), round(cand.y / h, 4))
         result.reasons.append(f'{labels[key]} -> {cand.x / w:.3f}, {cand.y / h:.3f}')
+    if not candidates:
+        result.reasons.append('右下角没找到足够的白色图标')
+
+    joy_mapping, joystick = suggest_joystick_keymap(
+        frame, existing=existing, overwrite=overwrite, baseline=baseline)
+    result.joystick = joystick
+    if joystick is not None:
+        if joy_mapping:
+            result.mapping.update(joy_mapping)
+            result.reasons.append(
+                f'移动摇杆 -> W/A/S/D ({joystick[0] / w:.3f}, {joystick[1] / h:.3f})')
+        else:
+            result.reasons.append('移动摇杆已校准过, 没有新增')
+    else:
+        result.reasons.append('移动摇杆没找到(按住左下角时再试一次)')
+
     if not result.mapping:
-        result.reasons.append('候选按钮都已校准过, 没有新增')
+        result.reasons.append('没有新增键位, 手工点过的坐标都保留')
     return result
 
 
@@ -258,4 +357,12 @@ def annotate(frame, result):
         cv2.putText(image, cand.kind,
                     (int(cand.x - cand.radius), int(cand.y - radius - 4)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
+    joystick = getattr(result, 'joystick', None)
+    if joystick is not None:
+        cx, cy, radius = joystick
+        cv2.circle(image, (int(cx), int(cy)), int(radius), (255, 200, 0), 2)
+        cv2.drawMarker(image, (int(cx), int(cy)), (255, 200, 0),
+                       cv2.MARKER_CROSS, max(10, int(radius)), 2)
+        cv2.putText(image, 'WASD', (int(cx - radius), int(cy - radius - 6)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 200, 0), 2, cv2.LINE_AA)
     return image

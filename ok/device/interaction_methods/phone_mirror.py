@@ -151,6 +151,24 @@ class PhoneMirrorInteraction(BaseInteraction):
                 point = normalized
         return point
 
+    def _joystick_point_pair(self, key):
+        """WASD -> (摇杆中心, 方向触点), 已换算成手机整屏比例。"""
+        layout = keymap.joystick_layout()
+        if layout is None or str(key).strip().lower() not in layout[3]:
+            return None
+        cx, cy, _radius, points = layout
+
+        def normalize(point):
+            point = keymap.apply_offset(point)
+            to_ratio = getattr(self.capture, 'normalize_ratio', None)
+            if callable(to_ratio):
+                converted = to_ratio(point[0], point[1])
+                if converted is not None:
+                    point = converted
+            return point
+
+        return normalize((cx, cy)), normalize(points[str(key).strip().lower()])
+
     def send_key(self, key, down_time=0.02):
         """按键: 有键位映射就发触点, 没有才退回手机按键事件。
 
@@ -162,6 +180,13 @@ class PhoneMirrorInteraction(BaseInteraction):
         白按, 也可能先把异常抛出来挡住后面的触点。语义键(f2 / f_break /
         battle_pass)在 ADB_KEY_MAP 里根本没有对应键码, 更不能交给它。
         """
+        # 方向键要像摇杆一样「按住中心 -> 拖到方向 -> 松开」, 普通点一下
+        # 只会让角色轻轻挪一下, 走位任务会一直原地打转。
+        if str(key).strip().lower() in keymap.DIRECTION_KEYS and self._joystick_point_pair(key):
+            self.send_key_down(key)
+            time.sleep(max(down_time, 0.02))
+            self.send_key_up(key)
+            return True
         point = self._key_point(key)
         if point is not None:
             # 用和点击一样的手法: 按下 -> 停一下 -> 抬起, 太短会被游戏吞掉。
@@ -180,6 +205,13 @@ class PhoneMirrorInteraction(BaseInteraction):
         框架基类这两个方法是空的, 所以以前工坊代码里 ``key_down/key_up``
         在真机投屏下什么都不会发生 —— 表现就是"技能轴不生效"。
         """
+        pair = self._joystick_point_pair(key)
+        if pair is not None:
+            center, direction = pair
+            self._held_keys[key] = {'center': center, 'direction': direction}
+            self.capture.send_touch(TOUCH_DOWN, *center)
+            self.capture.send_touch(TOUCH_MOVE, *direction)
+            return True
         point = self._key_point(key)
         if point is None:
             return super().send_key_down(key)
@@ -187,10 +219,12 @@ class PhoneMirrorInteraction(BaseInteraction):
         return self.capture.send_touch(TOUCH_DOWN, *point)
 
     def send_key_up(self, key):
-        point = self._held_keys.pop(key, None)
-        if point is None:
+        held = self._held_keys.pop(key, None)
+        if isinstance(held, dict):
+            return self.capture.send_touch(TOUCH_UP, *held['direction'])
+        if held is None:
             return super().send_key_up(key)
-        return self.capture.send_touch(TOUCH_UP, *point)
+        return self.capture.send_touch(TOUCH_UP, *held)
 
     def on_destroy(self):
         # 任务异常中断时别把手指"留在屏幕上", 否则下一个任务全是乱点。
