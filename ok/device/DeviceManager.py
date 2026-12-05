@@ -117,6 +117,9 @@ class DeviceManager:
         # 试验性: 把远控/串流软件( UU远程 / ToDesk / 向日葵 / Parsec ... )的窗口当 PC 设备。
         # 打开后 windows 设备不再按"鸣潮客户端 exe + UnrealWindow"匹配, 而是按窗口标题匹配。
         self.stream_window_mode = False
+        # 远控串流热更新: 首次开启时把被改写的窗口匹配/输入方式存一份快照,
+        # 关掉开关时用它恢复默认 PC 客户端(以前只有"开"没有"关", 必须重启)。
+        self._stream_window_backup = None
         # 手机投屏(NectarLink): 窗口里是安卓手机画面。抓屏与输入仍走 windows 链路
         # (抓窗口 + 真实键鼠点击, 由投屏软件转到手机), 但任务侧按安卓端处理。
         self.phone_mirror_mode = False
@@ -276,6 +279,12 @@ class DeviceManager:
             logger.warning('stream window mode needs a windows device config')
             return False
 
+        # 热更新: 第一次进入远控串流时保存原始窗口匹配/输入方式, 供关闭时恢复。
+        # 只在快照为空时保存 —— 切换 Preset/改 Window Title 会重复调用本方法,
+        # 那时 windows_capture_config 已被改写, 再存一次会把"远控配置"当成原值。
+        if getattr(self, '_stream_window_backup', None) is None:
+            self._stream_window_backup = self._capture_stream_window_backup()
+
         pattern = None
         if title:
             pattern = title if hasattr(title, 'search') else re.compile(str(title).strip(), re.IGNORECASE)
@@ -311,6 +320,68 @@ class DeviceManager:
             self.hwnd_window.update_window(pattern, None, 0, 0, -1, None, None)
         logger.info(f'stream window mode enabled, title pattern: {getattr(pattern, "pattern", None)}, '
                     f'phone mirror: {self.phone_mirror_mode}')
+        return True
+
+    def _capture_stream_window_backup(self):
+        """保存远控串流改写前的窗口匹配/输入方式(供关闭时恢复)。"""
+        backup = {
+            'win_interaction_class': getattr(self, 'win_interaction_class', None),
+            'interaction': self.config.get('interaction'),
+            'try_resize_to': getattr(self.hwnd_window, 'try_resize_to', None) if self.hwnd_window else None,
+            'window_args': None,
+        }
+        cfg = self.windows_capture_config
+        if cfg is not None:
+            backup['capture'] = {key: cfg.get(key) for key in
+                                 ('exe', 'title', 'hwnd_class', 'top_hwnd_class')}
+        window = self.hwnd_window
+        if window is not None:
+            # update_window(title, exe_name, frame_width, frame_height, player_id,
+            #               hwnd_class, top_hwnd_class)
+            backup['window_args'] = (window.title, window.exe_names,
+                                     window.frame_width, window.frame_height,
+                                     getattr(window, 'player_id', -1),
+                                     window.hwnd_class, window.top_hwnd_class)
+        return backup
+
+    def disable_stream_window(self):
+        """关闭远控/串流: 恢复默认 PC 客户端匹配与输入方式(热更新用)。
+
+        以前 ``set_stream_window`` 只有"开"没有"关", 关掉配置里的开关后必须
+        重启 ok-ww 才能恢复 PC 客户端。这里把 ``_capture_stream_window_backup``
+        存的快照还原, 并把设备列表刷新回鸣潮客户端。内置投屏引擎不由本方法管
+        (由 ``set_phone_mirror_engine(None)`` 清), 两者互不干扰。
+
+        Returns:
+            bool: 是否真的从远控串流模式退出来。
+        """
+        backup = getattr(self, '_stream_window_backup', None)
+        was_stream = bool(getattr(self, 'stream_window_mode', False))
+        if backup is None and not was_stream:
+            return False
+        if backup is not None:
+            cfg = self.windows_capture_config
+            if cfg is not None and isinstance(backup.get('capture'), dict):
+                for key, value in backup['capture'].items():
+                    cfg[key] = value
+            if backup.get('win_interaction_class') is not None:
+                self.win_interaction_class = backup['win_interaction_class']
+            if backup.get('interaction') is not None:
+                self.config['interaction'] = backup['interaction']
+            window = self.hwnd_window
+            if window is not None:
+                if backup.get('try_resize_to') is not None:
+                    window.try_resize_to = backup['try_resize_to']
+                if backup.get('window_args') is not None:
+                    try:
+                        window.update_window(*backup['window_args'])
+                    except Exception as e:
+                        logger.warning(f'restore hwnd_window failed: {e}')
+        # 清掉远控/手机投屏窗口标记; 内置引擎状态单独保留, 由上层按模式处理。
+        self.stream_window_mode = False
+        self.phone_mirror_mode = False
+        self._stream_window_backup = None
+        logger.info('stream window mode disabled, restored default PC client config')
         return True
 
     def set_phone_mirror_engine(self, engine):

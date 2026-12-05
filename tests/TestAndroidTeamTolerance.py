@@ -26,7 +26,7 @@ class FakeLowResTask(BaseWWTask):
     def log_debug(self, message):
         pass
 
-    def android_team_bar_snapshot(self, scale=None):
+    def android_team_bar_snapshot(self, scale=None, slot_y=None, center_x_ratio=None):
         return object(), [0, 1, 2]
 
     def find_best_match_in_box_with_frame(self, box, to_find, threshold, frame,

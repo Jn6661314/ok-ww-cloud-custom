@@ -162,3 +162,27 @@ def apply_stream_window(global_config=None, device_manager=None, title=None, pho
                     '请从中选远控/串流窗口; 建议填 Preset 或 Window Title 以便自动匹配。'
                     '请确认被控电脑上游戏全屏 16:9, 且远控窗口客户区也是 16:9 无黑边。')
     return True
+
+
+def sync_stream_window(global_config=None, device_manager=None):
+    """按当前配置同步远控/串流模式(热更新入口)。
+
+    与 ``apply_stream_window`` 的区别: 开关关掉时会主动调用
+    ``disable_stream_window`` 恢复默认 PC 客户端, 不再需要重启 ok-ww。
+    Preset / Window Title / Force Pynput 改变时, 即使开关一直是开着的,
+    也会重新应用最新的标题匹配和输入方式。
+
+    Returns:
+        bool: 是否发生了模式变化(开关切换或配置重应用)。
+    """
+    settings = stream_window_settings(global_config)
+    if device_manager is None:
+        return False
+    if settings is None or not settings[0]:
+        # 开关未启用: 恢复默认 PC 客户端(若之前处在远控串流模式)。
+        disable = getattr(device_manager, 'disable_stream_window', None)
+        if callable(disable):
+            return bool(disable())
+        return False
+    # 开关已启用: 重新应用(覆盖 Preset/标题/输入方式的最新值)。
+    return apply_stream_window(global_config, device_manager)

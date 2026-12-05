@@ -109,9 +109,24 @@ CLOUD_TREASURE_RETRIES = 3
 #      完全跳过模板匹配(战斗期间零 OCR, 响应"编队为准、战斗期不识别")。
 ANDROID_TEAM_BAR_BOX = (0.850, 0.185, 0.970, 0.620)  # 队伍栏整体区域 (x1,y1,x2,y2)
 ANDROID_TEAM_BAR_SCALE = 0.58  # 手游头像缩放到 PC 头像尺度的系数
-# 每个编队槽位的头像中心 y(相对全屏)。实测 2 人队头像中心 y=0.259/0.403,
-# 间距 0.144, 3 号位按同间距外推; 头像中心 x=0.909。
-ANDROID_CHAR_SLOT_CENTER_Y = (0.259, 0.403, 0.547)
+# 每个编队槽位的头像中心 y(相对全屏)。头像中心 x 见 ANDROID_CHAR_CENTER_X_CANDIDATES。
+# ⚠️ 2026-12-05 实机标定(用用户真实头像截图当模板, 在缩小后的 canvas 上匹配):
+#   两个头像 canvas 中心 y=257/345(粉发/黑白发), x=1967; 反算得
+#   y≈0.277/0.417/0.558, x≈0.880。此前改成 (0.166,0.305,0.444) 是**误判**
+#   —— 那次抓的是被遮挡窗口的过期缓存帧, 且把 canvas 框画回原图导致假错位。
+#   正确做法是「置顶窗口 + 全屏截图」抓实时帧, 并在 canvas 坐标系验证。
+# 投屏画面区比例会在 2.2:1 与 2.1:1 之间抖动, 同一头像在不同比例帧里的
+# 归一化 y 会整体偏移; 因此给出多组候选(本次实测组排第一), 识别时逐组
+# 尝试并选"认出头像最多且置信度最高"的一组, 不再只信单一标定。
+ANDROID_CHAR_SLOT_CENTER_Y = (0.277, 0.417, 0.558)
+ANDROID_CHAR_SLOT_Y_CANDIDATES = (
+    (0.277, 0.417, 0.558),  # 2026-12-05 实机标定(用户头像截图模板验证, 当前主用)
+    (0.259, 0.403, 0.547),  # 旧标定, 实测也很接近(差 9~11px), 兼容
+    (0.166, 0.305, 0.444),  # 早期误标(缓存帧), 留作其它画面比例兜底
+    (0.154, 0.300, 0.446),
+)
+# 头像中心 x 比例候选(相对帧宽)。实机 2.1:1 帧实测 0.880, 早期 2.2:1 标定 0.909。
+ANDROID_CHAR_CENTER_X_CANDIDATES = (0.880, 0.909)
 ANDROID_TEAM_VOTE_WINDOW = 7  # 投票窗口(最近 N 次识别)
 ANDROID_TEAM_LOCK_MIN_VOTES = 3  # 连续一致次数达到即锁定
 ANDROID_TEAM_RECHECK_INTERVAL = 15  # 已锁定后复检间隔(秒), 用于自动跟随换队
@@ -694,9 +709,20 @@ class BaseWWTask(BaseTask):
     TOUCH_ATTACK_BUTTON = (0.80, 0.775)
 
     def _adb_attack_xy(self):
-        """手游普攻按钮的执行器坐标(frame 1920x1080 等比换算)。"""
-        return (self.width_of_screen(self.TOUCH_ATTACK_BUTTON[0]),
-                self.height_of_screen(self.TOUCH_ATTACK_BUTTON[1]))
+        """手游普攻按钮的执行器坐标(frame 1920x1080 等比换算)。
+
+        自动定位/手动校准过的 ``attack`` 优先; 没校准过时沿用原来的
+        0.80/0.775 实测值, 老用户不受影响。
+        """
+        try:
+            from src import phone_mirror_keymap as keymap
+            point = keymap.lookup('attack')
+        except Exception:
+            point = None
+        if point is None:
+            point = self.TOUCH_ATTACK_BUTTON
+        return (self.width_of_screen(point[0]),
+                self.height_of_screen(point[1]))
 
     def click(self, x=-1, y=-1, move_back=False, name=None, interval=-1, move=False, down_time=0.01, after_sleep=0,
               key="left"):
@@ -1734,7 +1760,29 @@ class BaseWWTask(BaseTask):
             return matches[0] if matches else None
         return matches[:limit]
 
-    def android_team_bar_snapshot(self, scale=None):
+    def _android_detect_frame(self):
+        """拿一帧用于编队识别(只读, 不推进抓屏)。
+
+        ``executor.nullable_frame()`` 依赖后台解码线程把帧刷新到本地槽, 手动
+        识别在 executor 线程刚启动时这槽可能还是 None —— 实测点一次按钮 0 秒
+        就报"头像不足两个", 而同一时刻 ``task.frame`` 明明有画面。这里按
+        nullable_frame → task.frame → executor.frame 顺序回退, 任何一个拿到
+        就用; 都不行再明确返回 None, 由调用方报"画面未就绪"而不是误报识别失败。
+        """
+        frame = None
+        try:
+            frame = self.executor.nullable_frame()
+        except Exception:
+            frame = None
+        if frame is not None:
+            return frame
+        for candidate in (getattr(self, 'frame', None),
+                          getattr(getattr(self, 'executor', None), 'frame', None)):
+            if candidate is not None:
+                return candidate
+        return None
+
+    def android_team_bar_snapshot(self, scale=None, slot_y=None, center_x_ratio=None):
         """把手游右上角队伍栏缩放到 PC 头像尺度(不做逐帧模板匹配的预处理)。
 
         手游圆形头像直径约 110px@1920x1080, 是 PC 头像(约 64px)的 1.7 倍,
@@ -1743,12 +1791,16 @@ class BaseWWTask(BaseTask):
         避免触发 FeatureSet.check_size 清空特征缓存; 头像位置按缩小后实际
         坐标计算搜索框。
 
+        坐标一律按**实际帧尺寸**(frame.shape)算, 不用 screen_width/height ——
+        投屏画面区在 2.2:1 与 1.71:1 间抖动时两者会不一致, 用后者会把框整体
+        平移到没头像的地方(实测偏 80~170px)。
+
         返回 (画布, [每个槽位的搜索框 Box(画布坐标)])。识别失败返回 (None, [])。
         """
-        frame = self.executor.nullable_frame()
+        frame = self._android_detect_frame()
         if frame is None:
             return None, []
-        sw, sh = self.screen_width, self.screen_height
+        sh, sw = frame.shape[:2]
         x1, y1, x2, y2 = ANDROID_TEAM_BAR_BOX
         px1, py1 = int(x1 * sw), int(y1 * sh)
         px2, py2 = int(x2 * sw), int(y2 * sh)
@@ -1764,12 +1816,78 @@ class BaseWWTask(BaseTask):
         # 搜索框半径随缩放一起变: 0.46 倍时头像更小, 还用固定半径会把相邻
         # 头像也框进来, 低清画面更容易张冠李戴。
         half = max(12, int(40 * sh / 1080 * scale / ANDROID_TEAM_BAR_SCALE))
-        center_x = px1 + (0.909 * sw - px1) * scale
-        for slot_y in ANDROID_CHAR_SLOT_CENTER_Y:
-            center_y = py1 + (slot_y * sh - py1) * scale
+        cx_ratio = (ANDROID_CHAR_CENTER_X_CANDIDATES[0]
+                    if center_x_ratio is None else center_x_ratio)
+        center_x = px1 + (cx_ratio * sw - px1) * scale
+        slot_positions = ANDROID_CHAR_SLOT_CENTER_Y if slot_y is None else slot_y
+        for slot in slot_positions:
+            center_y = py1 + (slot * sh - py1) * scale
             boxes.append(Box(center_x - half, center_y - half, half * 2, half * 2,
                              name='android_char_slot'))
         return canvas, boxes
+
+    def android_team_bar_auto_locate(self):
+        """自动定位队伍栏头像槽位(不依赖硬编码坐标, 换手机/分辨率也能用)。
+
+        在队伍栏区域对每个角色模板做匹配, ``find_one`` 返回的 Box 自带匹配位置;
+        把所有命中按 y 聚类(y 相近=同一槽位, 取置信度最高的角色), 按 y 排序
+        即为槽位顺序。这样头像在画面哪个位置就定位到哪个位置, 不再靠标定常量。
+
+        返回 [(center_x, center_y, name), ...] (按 y 从上到下), 少于 2 个槽位
+        或全部低于阈值返回 None。找不到特征库/画面未就绪也返回 None(由调用方回退)。
+        """
+        from src.char.CharFactory import char_names
+        frame = self._android_detect_frame()
+        if frame is None:
+            return None
+        sh, sw = frame.shape[:2]
+        x1, y1, x2, y2 = ANDROID_TEAM_BAR_BOX
+        # 搜索区域: 队伍栏框; 用代表性缩放(0.58)的 canvas 匹配
+        canvas, _ = self.android_team_bar_snapshot(scale=ANDROID_TEAM_BAR_SCALE)
+        if canvas is None:
+            return None
+        search_box = Box(int(x1 * sw), int(y1 * sh),
+                         int((x2 - x1) * sw), int((y2 - y1) * sh),
+                         name='android_team_bar_search')
+        min_conf = ANDROID_DETECT_THRESHOLD
+        hits = []
+        for name in char_names:
+            try:
+                found = self.find_one(name, box=search_box, threshold=min_conf,
+                                      frame=canvas, limit=1)
+            except Exception:
+                continue
+            if found is None or getattr(found, 'confidence', 0) < min_conf:
+                continue
+            cx = found.x + found.width / 2
+            cy = found.y + found.height / 2
+            # 只认队伍栏右侧区域, 过滤左侧任务图标等误匹配
+            if cx < x1 * sw * 0.98 or cx > x2 * sw * 1.05:
+                continue
+            if cy < y1 * sh or cy > y2 * sh:
+                continue
+            hits.append((cx, cy, found.confidence, name))
+        if not hits:
+            return None
+        # 按 y 聚类: 间距小于头像直径(约 70px@1080, 按帧高缩放)视为同一槽位
+        hits.sort(key=lambda h: h[1])
+        cluster_gap = max(28, 80 * sh / 1080)
+        clusters = []
+        for hit in hits:
+            if clusters and hit[1] - clusters[-1][-1][1] <= cluster_gap:
+                clusters[-1].append(hit)
+            else:
+                clusters.append([hit])
+        slots = []
+        for cluster in clusters:
+            # 同槽位取置信度最高的角色, 中心 y 用所有命中加权平均
+            best = max(cluster, key=lambda h: h[2])
+            cx = sum(h[0] for h in cluster) / len(cluster)
+            cy = sum(h[1] for h in cluster) / len(cluster)
+            slots.append((cx, cy, best[3]))
+        if len(slots) < 2:
+            return None
+        return slots
 
     def _set_android_detect_error(self, reason):
         """记下本次识别失败原因, 供手动识别按钮回报给用户。"""
@@ -1783,43 +1901,76 @@ class BaseWWTask(BaseTask):
         把正确角色判成 None。这里按多组缩放/阈值挑"识别到的头像最多且平均
         置信度最高"的一组；放宽阈值时还要求第一名明显优于第二名, 宁可报
         失败也不猜角色。
+
+        首选**自动定位**: 对每个角色模板在队伍栏区域匹配, 按命中位置聚类出
+        实际头像槽位(换手机/分辨率也不用改坐标)。自动定位失败才回退到下面的
+        多组标定坐标候选。
         """
         from src.char.CharFactory import char_names
+        auto_locate = getattr(self, 'android_team_bar_auto_locate', None)
+        if auto_locate is not None:
+            try:
+                slots = auto_locate()
+            except Exception:
+                slots = None
+            if slots:
+                names = tuple(slot[2] for slot in slots)
+                self._android_detect_last_error = ''
+                return names
+        candidates = getattr(self, 'ANDROID_CHAR_SLOT_Y_CANDIDATES',
+                             ANDROID_CHAR_SLOT_Y_CANDIDATES)
+        x_candidates = getattr(self, 'ANDROID_CHAR_CENTER_X_CANDIDATES',
+                               ANDROID_CHAR_CENTER_X_CANDIDATES)
+        # y 组与 x 候选配对: 第一组(实机标定)优先配实测 x, 再试旧 x;
+        # 其余 y 组配旧 x 兜底。避免 4x2 全组合带来的开销。
+        pairs = []
+        for idx, slot_y in enumerate(candidates):
+            xs = x_candidates if idx == 0 else x_candidates[-1:]
+            for cx in xs:
+                pairs.append((slot_y, cx))
+        frame_ready = False
         best = None
         best_conf = -1.0
-        for scale in ANDROID_TEAM_BAR_SCALES:
-            canvas, boxes = self.android_team_bar_snapshot(scale=scale)
-            if canvas is None or not boxes:
-                continue
-            for threshold in ANDROID_DETECT_THRESHOLDS:
-                found = []
-                confidence_sum = 0.0
-                for box in boxes:
-                    matches = self.find_best_match_in_box_with_frame(
-                        box, char_names, threshold, canvas, limit=2)
-                    if not matches:
-                        found.append(None)
-                        continue
-                    top = matches[0]
-                    # 低阈值下相似头像容易误判, 必须第一名明显胜出才接受。
-                    if (threshold < ANDROID_DETECT_THRESHOLD and len(matches) > 1
-                            and top.confidence - matches[1].confidence
-                            < ANDROID_DETECT_MIN_MARGIN):
-                        found.append(None)
-                        continue
-                    found.append(top.name)
-                    confidence_sum += top.confidence
-                names = [name for name in found if name]
-                if len(names) >= 2 and len(set(names)) == len(names):
-                    score = confidence_sum / len(names)
-                    if score > best_conf:
-                        best_conf, best = score, tuple(found)
-                if best is not None and threshold == ANDROID_DETECT_THRESHOLD:
+        for slot_y, cx_ratio in pairs:
+            for scale in ANDROID_TEAM_BAR_SCALES:
+                canvas, boxes = self.android_team_bar_snapshot(
+                    scale=scale, slot_y=slot_y, center_x_ratio=cx_ratio)
+                if canvas is None or not boxes:
+                    continue
+                frame_ready = True
+                for threshold in ANDROID_DETECT_THRESHOLDS:
+                    found = []
+                    confidence_sum = 0.0
+                    for box in boxes:
+                        matches = self.find_best_match_in_box_with_frame(
+                            box, char_names, threshold, canvas, limit=2)
+                        if not matches:
+                            found.append(None)
+                            continue
+                        top = matches[0]
+                        # 低阈值下相似头像容易误判, 必须第一名明显胜出才接受。
+                        if (threshold < ANDROID_DETECT_THRESHOLD and len(matches) > 1
+                                and top.confidence - matches[1].confidence
+                                < ANDROID_DETECT_MIN_MARGIN):
+                            found.append(None)
+                            continue
+                        found.append(top.name)
+                        confidence_sum += top.confidence
+                    names = [name for name in found if name]
+                    if len(names) >= 2 and len(set(names)) == len(names):
+                        # 先比认出的头像个数, 再比平均置信度 —— 宁可多认一个
+                        # 也不选"两个但分数略高"的组合(旧标定就常漏掉第二个)。
+                        score = (len(names) - 3) + confidence_sum / len(names)
+                        if score > best_conf:
+                            best_conf, best = score, tuple(found)
+                if best is not None and best_conf >= ANDROID_DETECT_THRESHOLD:
                     break  # 高置信结果已经够用, 不再放宽
             if best is not None and best_conf >= ANDROID_DETECT_THRESHOLD:
                 break
         if best is None:
-            self._set_android_detect_error('队伍栏头像不足两个或置信度太低')
+            reason = ('投屏画面还没就绪' if not frame_ready
+                      else '队伍栏头像不足两个或置信度太低')
+            self._set_android_detect_error(reason)
             return None
         self._android_detect_last_error = ''
         return best

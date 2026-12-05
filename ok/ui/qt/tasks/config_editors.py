@@ -13,8 +13,40 @@ from PySide6.QtCore import QCoreApplication, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QCheckBox, QComboBox, QCompleter, QFileDialog, QHBoxLayout, QLineEdit, QPlainTextEdit, QSizePolicy, QWidget
 
-from ok import og
+from ok import Logger, og
 from ok.core.config_schema import resolve_config_type
+
+logger = Logger.get_logger(__name__)
+
+# 改动这些键时需要即时重新应用设备模式(远控串流/手机投屏), 不必重启 ok-ww。
+# 编队角色键刻意不在此列 —— 改编队不需要切换设备。
+DEVICE_MODE_KEYS = frozenset({
+    '远控串流Enable', 'Preset', 'Window Title', 'Force Pynput',
+    'Enable', '模式', '手机', '画面宽度', '帧率', '码率',
+})
+
+
+def _is_device_config(config):
+    """是否是三合一「手机投屏/远程串流」配置(以它独有的键识别)。"""
+    try:
+        return config is not None and '远控串流Enable' in config and '模式' in config
+    except TypeError:
+        return False
+
+
+def notify_device_config_changed(config, key):
+    """配置写回后按需触发设备模式热更新; 返回是否真的触发了。"""
+    if key not in DEVICE_MODE_KEYS or not _is_device_config(config):
+        return False
+    app = getattr(og, 'my_app', None)
+    reapply = getattr(app, 'reapply_device_config', None)
+    if not callable(reapply):
+        return False
+    try:
+        return bool(reapply())
+    except Exception as e:
+        logger.warning(f'设备配置热更新失败: {e}')
+        return False
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.cards import CONTROL_COLUMN, SettingRow
 from ok.ui.qt.kit.dialogs import Dialog
@@ -58,6 +90,7 @@ class ConfigEditor(SettingRow):
     def update_config(self, value) -> None:
         self.config[self.key] = value
         self.value_changed.emit(value)
+        notify_device_config_changed(self.config, self.key)
 
     def update_value(self) -> None:
         pass

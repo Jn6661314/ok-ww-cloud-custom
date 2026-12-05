@@ -168,6 +168,8 @@ RELATIVE_FILES = [
     # phone_mirror_frames: 校准窗口的取帧入口, 内置引擎走 socket, 桌面端抓
     # NectarLink 投屏窗口(以前只连 socket, 桌面端模式下永远看不到画面)
     'src/phone_mirror_keymap.py',
+    # 自动定位右下角普攻/技能/大招按钮的图像识别(纯 cv2, 不依赖 Qt)
+    'src/phone_mirror_button_detect.py',
     'src/phone_mirror_frames.py',
     'src/phone_mirror_keymap_ui.py',
     'src/phone_mirror_preview.py',

@@ -13,6 +13,7 @@ import cv2
 
 from ok import Logger
 
+from src import phone_mirror_button_detect as button_detect
 from src import phone_mirror_frames as frames
 from src import phone_mirror_keymap as keymap
 from src.phone_mirror_pairing import _to_pixmap
@@ -75,6 +76,7 @@ def _build_dialog_class():
             # 存盘时它们会把用户刚点的 ` 覆盖掉(见 keymap.save 里的注释)。
             self.mapping = keymap.load_user()
             self.offset_x, self.offset_y = keymap.load_offset()
+            self._auto_result = None
             self.setWindowTitle('手机投屏 · 校准键位')
             self.setMinimumWidth(DISPLAY_WIDTH + 300)
 
@@ -112,11 +114,14 @@ def _build_dialog_class():
             self.list.currentRowChanged.connect(lambda _: self._update_hint())
             self._fill_list()
 
+            self.auto_button = QPushButton('自动定位按钮')
+            self.auto_button.clicked.connect(self._auto_locate)
             self.save_button = QPushButton('保存')
             self.save_button.clicked.connect(self._save)
             close_button = QPushButton('关闭')
             close_button.clicked.connect(self.close)
             buttons = QHBoxLayout()
+            buttons.addWidget(self.auto_button)
             buttons.addWidget(self.save_button)
             buttons.addWidget(close_button)
 
@@ -202,6 +207,40 @@ def _build_dialog_class():
             else:
                 self.list.setCurrentRow(row)
 
+        def _auto_locate(self):
+            """从当前投屏画面识别右下角按钮, 只补还没校准过的键。
+
+            识别结果会在画面上圈出来给用户确认; 手工点过的键一律不覆盖,
+            识别不到也只提示, 不猜坐标。普攻也在这里一起填(它不走 send_key)。
+            """
+            frame = None
+            if self.capture is not None:
+                try:
+                    frame = self.capture.do_get_frame()
+                except Exception as e:
+                    logger.debug(f'手机投屏: 自动定位取帧失败({e})')
+            if frame is None:
+                self.hint.setText('还没拿到投屏画面, 等画面出来再点自动定位。')
+                return
+            try:
+                result = button_detect.suggest_keymap(frame, self.mapping)
+            except Exception as e:
+                logger.error(f'手机投屏: 自动定位按钮失败({e})')
+                self.hint.setText(f'自动定位失败: {e}')
+                return
+            self._auto_result = result
+            if not result.mapping:
+                detail = '；'.join(result.reasons) or '没识别到按钮'
+                self.hint.setText(f'自动定位没找到新按钮: {detail}。可以照旧手动点。')
+                return
+            for key, point in result.mapping.items():
+                self.mapping[key] = point
+            row = self.list.currentRow()
+            self._fill_list(keep_row=row)
+            self._autosave()
+            self.hint.setText('已自动定位并保存: ' + '；'.join(result.reasons)
+                              + '。圈错了可以手动点对应键覆盖。')
+
         def _refresh_frame(self):
             if self.capture is None:
                 self.capture, self._owns_capture = _attach_capture(self.engine)
@@ -226,6 +265,8 @@ def _build_dialog_class():
             # 触点落点往哪边挪。必须画在副本上 —— do_get_frame 可能返回任务
             # 正在用的缓存帧, 直接画会污染对方识图。
             frame = frame.copy()
+            if self._auto_result is not None:
+                frame = button_detect.annotate(frame, self._auto_result)
             cx = int(round((0.5 + self.offset_x) * (width - 1)))
             cy = int(round((0.5 + self.offset_y) * (height - 1)))
             cv2.drawMarker(frame, (cx, cy), (0, 0, 255), cv2.MARKER_CROSS, 24, 2)

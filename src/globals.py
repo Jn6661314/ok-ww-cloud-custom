@@ -24,6 +24,49 @@ class Globals:
         self._apply_stream_window()
         self._apply_phone_mirror()
 
+    def reapply_device_config(self):
+        """配置热更新: 运行中重新应用「手机投屏/远程串流」这一页的设备设置。
+
+        以前这些配置只在启动时读一次, 改完必须重启 ok-ww。现在配置编辑写回后
+        会调用这里, 按最新配置切换/恢复远控串流与手机投屏, 并刷新设备下拉。
+
+        Returns:
+            bool: 是否发生了设备模式变化。
+        """
+        device_manager = getattr(og, 'device_manager', None)
+        if device_manager is None:
+            return False
+        global_config = getattr(og, 'global_config', None)
+        if global_config is None:
+            global_config = getattr(device_manager, 'global_config', None)
+        try:
+            from src.stream_window import sync_stream_window
+            stream_changed = sync_stream_window(global_config, device_manager)
+        except Exception as e:
+            logger.warning(f'reapply stream window failed: {e}')
+            stream_changed = False
+        try:
+            mirror_changed = self._apply_phone_mirror()
+        except Exception as e:
+            logger.warning(f'reapply phone mirror failed: {e}')
+            mirror_changed = False
+        if stream_changed or mirror_changed:
+            self._relax_resolution_for_phone_mirror(device_manager)
+            self._refresh_device_list(device_manager)
+        return bool(stream_changed or mirror_changed)
+
+    @staticmethod
+    def _refresh_device_list(device_manager):
+        """让设备下拉立刻反映最新的模式(远控窗口 / PC 客户端 / 投屏)。"""
+        if device_manager is None:
+            return
+        try:
+            refresh = getattr(device_manager, 'refresh', None)
+            if callable(refresh):
+                refresh()
+        except Exception as e:
+            logger.debug(f'refresh device list failed: {e}')
+
     def _apply_stream_window(self):
         """试验性: 若开了「远控/串流窗口」, 把设备切换成对应窗口。
 
