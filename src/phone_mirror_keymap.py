@@ -252,15 +252,40 @@ DIRECTION_KEYS = ('w', 'a', 's', 'd')
 JOYSTICK_DRAG_RATIO = 0.65
 
 
-def joystick_layout():
-    """从四个方向校准点反推摇杆 (中心x, 中心y, 半径, {方向: 点})。
+def _valid_joystick_geometry(cx, cy, radius, points):
+    """四个点真的围成一个左下角摇杆才允许做「按住中心拖方向」。
 
-    四个方向点必须都已校准; 缺一个就返回 None, 输入层回退成普通按键,
-    避免用三个点猜出来的中心把角色带跑偏。
+    以前只检查点数够不够, w/a 挤在一起、s/d 在另一头也会算出圆心,
+    输入层据此在屏幕上拖出一条很长的线 —— 战斗中表现为画面突然滑动,
+    甚至把手机划到桌面/触发系统手势退出应用。这里宁可不映射也不乱拖。
     """
+    if not (0.02 <= cx <= 0.5 and 0.45 <= cy <= 0.97):
+        return False
+    if not (0.02 <= radius <= 0.20):
+        return False
+    distances = [((p[0] - cx) ** 2 + (p[1] - cy) ** 2) ** 0.5
+                 for p in points.values()]
+    if min(distances) < radius * 0.55 or max(distances) > radius * 1.6:
+        return False
+    w, a, s, d = (points[key] for key in DIRECTION_KEYS)
+    axis = max(0.008, radius * 0.35)
+    # 上下左右必须真的分布在圆心两侧, 且另一轴不能偏太多。
+    if not (w[1] < cy - axis and s[1] > cy + axis):
+        return False
+    if not (a[0] < cx - axis and d[0] > cx + axis):
+        return False
+    if abs(w[0] - cx) > radius * 0.8 or abs(s[0] - cx) > radius * 0.8:
+        return False
+    if abs(a[1] - cy) > radius * 0.8 or abs(d[1] - cy) > radius * 0.8:
+        return False
+    return True
+
+
+def joystick_layout_from(mapping):
+    """从给定的校准点反推摇杆; 点数不够或几何不成立都返回 None。"""
     points = {}
     for key in DIRECTION_KEYS:
-        point = lookup(key)
+        point = (mapping or {}).get(key)
         if point is None:
             return None
         points[key] = (float(point[0]), float(point[1]))
@@ -268,9 +293,18 @@ def joystick_layout():
     cy = sum(p[1] for p in points.values()) / len(points)
     radius = sum(((p[0] - cx) ** 2 + (p[1] - cy) ** 2) ** 0.5
                  for p in points.values()) / len(points)
-    if not (0.01 <= radius <= 0.25):
+    if not _valid_joystick_geometry(cx, cy, radius, points):
         return None
     return cx, cy, radius, points
+
+
+def joystick_layout():
+    """从已保存的键位表反推摇杆 (中心x, 中心y, 半径, {方向: 点})。
+
+    四个方向点必须都已校准且**几何上围成一个摇杆**; 否则返回 None,
+    输入层按普通触点处理, 绝不在画面上拖出长线。
+    """
+    return joystick_layout_from(load())
 
 
 def load_offset():

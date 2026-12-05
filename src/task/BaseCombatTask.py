@@ -1263,6 +1263,10 @@ class BaseCombatTask(CombatCheck):
                 if missing:
                     self.log_warning('手机投屏未校准的键: ' + ', '.join(missing)
                                      + '；这些技能在投屏下不会生效，请点「校准键位」补齐')
+                if (all(keymap.lookup(k) is not None for k in keymap.DIRECTION_KEYS)
+                        and keymap.joystick_layout() is None):
+                    self.log_warning('手机投屏 WASD 校准点不构成摇杆，已停用拖动以防划屏；'
+                                     '请重新点「自动定位按钮」或按上/下/左/右手动校准')
             except Exception as e:
                 logger.debug(f'phone mirror keymap status failed: {e}')
         in_team, current_index, count = self.in_team()

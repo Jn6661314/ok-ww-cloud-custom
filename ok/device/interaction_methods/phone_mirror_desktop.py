@@ -61,6 +61,32 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         self._held_key = None
         self._held = None
 
+    @staticmethod
+    def _normalize_key(key):
+        return str(key).strip().lower()
+
+    def _suspend_held_joystick(self):
+        """点技能前先松开摇杆的左键, 免得把拖动和点击混成一次划屏。"""
+        held = self._held_key if isinstance(self._held_key, tuple) else None
+        if held is None:
+            return None
+        from pynput import mouse
+        try:
+            mouse.Controller().release(mouse.Button.left)
+        finally:
+            self._held_key = None
+        return held
+
+    def _resume_held_joystick(self, held):
+        if held is None:
+            return
+        from pynput import mouse
+        controller = mouse.Controller()
+        controller.position = held[1]
+        time.sleep(0.01)
+        controller.press(mouse.Button.left)
+        self._held_key = held
+
     def _ratio_offset(self):
         ox, oy = keymap.load_offset()
         return (float(ox), float(oy))
@@ -95,10 +121,36 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         abs_x, abs_y = self.capture.get_abs_cords(frame_x, frame_y)
         return x_ratio, y_ratio, (frame_x, frame_y), (abs_x, abs_y)
 
+    def _inside_game_area(self, point):
+        """拖动点必须落在当前窗口的手机画面里, 否则宁可不动。
+
+        窗口最小化/被挡住时画面区识别会短暂跑偏, 照着旧坐标按下鼠标会
+        落在标题栏或桌面上, 拖动窗口甚至点到关闭按钮 —— 表现为战斗中
+        画面乱滑、应用退出。
+        """
+        window = getattr(self, 'hwnd_window', None)
+        x0 = getattr(window, 'x', None)
+        y0 = getattr(window, 'y', None)
+        rect = getattr(self.capture, 'picture_rect', None)
+        if isinstance(rect, (tuple, list)) and len(rect) == 4:
+            if x0 is not None and y0 is not None:
+                x0, y0 = x0 + rect[0], y0 + rect[1]
+            else:
+                x0, y0 = rect[0], rect[1]
+            x1, y1 = x0 + rect[2], y0 + rect[3]
+        elif x0 is not None and y0 is not None:
+            x1 = x0 + (getattr(window, 'width', 0) or 0)
+            y1 = y0 + (getattr(window, 'height', 0) or 0)
+        else:
+            return True  # 没有窗口信息时沿用旧行为, 不误伤其它抓屏层
+        margin = 4
+        return (x0 + margin <= point[0] <= x1 - margin
+                and y0 + margin <= point[1] <= y1 - margin)
+
     def _joystick_abs_pair(self, key):
         """WASD -> 摇杆中心和方向触点在屏幕上的绝对坐标。"""
         layout = keymap.joystick_layout()
-        name = str(key).strip().lower()
+        name = self._normalize_key(key)
         if layout is None or name not in layout[3]:
             return None
         cx, cy, _radius, points = layout
@@ -106,39 +158,50 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         _x, _y, _frame, direction = self._abs_point(*points[name])
         if center[0] is None or direction[0] is None:
             return None
+        if not self._inside_game_area(center) or not self._inside_game_area(direction):
+            logger.warning('桌面投屏: 摇杆触点超出手机画面, 这次拖动已跳过')
+            return None
         return center, direction
 
     def click_ratio(self, x_ratio, y_ratio, down_time=0.05):
         """按校准画面的比例在投屏窗口里点一下(含整体偏移)。"""
-        if not self._ensure_foreground():
-            return False
-        x_ratio, y_ratio, frame, point = self._abs_point(x_ratio, y_ratio)
-        if point is None:
-            return False
-        from pynput import mouse
-        controller = mouse.Controller()
-        controller.position = point
-        time.sleep(0.02)
-        controller.press(mouse.Button.left)
-        time.sleep(down_time)
-        controller.release(mouse.Button.left)
-        logger.debug(f'桌面投屏: 键位点击 比例=({x_ratio:.3f},{y_ratio:.3f}) '
-                     f'帧={frame} 屏幕={point}')
-        return True
+        held_joystick = self._suspend_held_joystick()
+        try:
+            if not self._ensure_foreground():
+                return False
+            x_ratio, y_ratio, frame, point = self._abs_point(x_ratio, y_ratio)
+            if point is None:
+                return False
+            from pynput import mouse
+            controller = mouse.Controller()
+            controller.position = point
+            time.sleep(0.02)
+            controller.press(mouse.Button.left)
+            time.sleep(down_time)
+            controller.release(mouse.Button.left)
+            logger.debug(f'桌面投屏: 键位点击 比例=({x_ratio:.3f},{y_ratio:.3f}) '
+                         f'帧={frame} 屏幕={point}')
+            return True
+        finally:
+            self._resume_held_joystick(held_joystick)
 
     def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.01,
               move=False, key="left"):
         """普通点击也要吃整体偏移, 并且和键位点击一样先提窗。"""
-        if not self._ensure_foreground():
-            return False
-        if x != -1 and y != -1:
-            ox, oy = self._ratio_offset()
-            size = self._frame_size()
-            if size is not None:
-                x += ox * size[0]
-                y += oy * size[1]
-        return super().click(x, y, move_back=move_back, name=name,
-                             down_time=down_time, move=move, key=key)
+        held_joystick = self._suspend_held_joystick() if key == 'left' else None
+        try:
+            if not self._ensure_foreground():
+                return False
+            if x != -1 and y != -1:
+                ox, oy = self._ratio_offset()
+                size = self._frame_size()
+                if size is not None:
+                    x += ox * size[0]
+                    y += oy * size[1]
+            return super().click(x, y, move_back=move_back, name=name,
+                                 down_time=down_time, move=move, key=key)
+        finally:
+            self._resume_held_joystick(held_joystick)
 
     def mouse_down(self, x=-1, y=-1, name=None, key="left"):
         """按住手机画面上的触点(重击/长按技能), 直到 mouse_up 才松开。"""
@@ -176,13 +239,19 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
     def send_key(self, key, down_time=0.02):
         """命键位表就点屏幕, 没命中才发真实键盘事件。"""
         # 方向键是摇杆拖动, 不是点一下方向图标。
-        if str(key).strip().lower() in keymap.DIRECTION_KEYS and self._joystick_abs_pair(key):
+        if (self._normalize_key(key) in keymap.DIRECTION_KEYS
+                and self._joystick_abs_pair(key)):
             self.send_key_down(key)
-            time.sleep(max(down_time, 0.02))
+            time.sleep(max(down_time, 0.05))
             self.send_key_up(key)
             return True
         point = keymap.lookup(key)
         if point is not None:
+            if self._normalize_key(key) in keymap.DIRECTION_KEYS:
+                _x, _y, _frame, abs_point = self._abs_point(*point)
+                if abs_point is None or not self._inside_game_area(abs_point):
+                    logger.warning('桌面投屏: 方向键触点超出手机画面, 这次输入已跳过')
+                    return False
             return self.click_ratio(point[0], point[1], down_time=max(down_time, 0.02))
         if not self._ensure_foreground():
             return False
@@ -192,16 +261,25 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
         """工坊角色代码里的长按技能/方向轴: 按住已校准的触点。"""
         if not self._ensure_foreground():
             return False
+        name = self._normalize_key(key)
         pair = self._joystick_abs_pair(key)
         if pair is not None:
-            center, direction = pair
             from pynput import mouse
+            # 另一个方向还按着就先松开, 单点触控上叠加两路拖动的后果是乱滑。
+            if isinstance(self._held_key, tuple):
+                self.send_key_up(self._held_key[0])
+            if self._held is not None and self._held[0] == mouse.Button.left:
+                logger.warning('桌面投屏: 左键已被占用, 这次摇杆拖动已跳过')
+                return False
+            center, direction = pair
             controller = mouse.Controller()
             controller.position = center
             time.sleep(0.02)
             controller.press(mouse.Button.left)
+            # 按下后停一下再拖, 避免 NectarLink 把瞬移读成甩动划屏。
+            time.sleep(0.03)
             controller.position = direction
-            self._held_key = (key, direction)
+            self._held_key = (name, direction)
             return True
         point = keymap.lookup(key)
         if point is None:
@@ -214,18 +292,22 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
             return False
         abs_x, abs_y = self.capture.get_abs_cords(
             int(round(x_ratio * size[0])), int(round(y_ratio * size[1])))
+        if name in keymap.DIRECTION_KEYS and not self._inside_game_area((abs_x, abs_y)):
+            logger.warning('桌面投屏: 方向键触点超出手机画面, 这次输入已跳过')
+            return False
         from pynput import mouse
         controller = mouse.Controller()
         controller.position = (abs_x, abs_y)
         time.sleep(0.02)
         controller.press(mouse.Button.left)
-        self._held_key = key
+        self._held_key = name
         return True
 
     def send_key_up(self, key):
+        name = self._normalize_key(key)
         held = self._held_key
         if isinstance(held, tuple):
-            if held[0] != key:
+            if held[0] != name:
                 if not self._ensure_foreground():
                     return False
                 return super().send_key_up(key)
@@ -233,7 +315,7 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
             from pynput import mouse
             mouse.Controller().release(mouse.Button.left)
             return True
-        if held != key:
+        if held != name:
             if not self._ensure_foreground():
                 return False
             return super().send_key_up(key)

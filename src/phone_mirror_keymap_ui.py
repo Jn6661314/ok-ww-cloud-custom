@@ -273,14 +273,22 @@ def _build_dialog_class():
                 self.hint.setText('还没拿到投屏画面, 等画面出来再点自动定位。')
                 return
             try:
-                result = button_detect.suggest_keymap(baseline, self.mapping)
-                need_joystick = not all(k in self.mapping for k in keymap.DIRECTION_KEYS)
+                # 四个方向点都填了但几何不成立(挤成一团/左右相反)时,
+                # 不能继续拿它当摇杆拖屏幕 —— 按"未校准"重新定位。
+                joystick_invalid = keymap.joystick_layout_from(self.mapping) is None
+                existing = dict(self.mapping)
+                if joystick_invalid:
+                    for key in keymap.DIRECTION_KEYS:
+                        existing.pop(key, None)
+                result = button_detect.suggest_keymap(baseline, existing)
+                need_joystick = joystick_invalid or not all(
+                    k in self.mapping for k in keymap.DIRECTION_KEYS)
                 if result.joystick is None and need_joystick:
                     self.hint.setText('正在按住左下角唤出移动摇杆…')
                     probe = self._probe_joystick_frame(baseline)
                     if probe is not None:
                         result = button_detect.suggest_keymap(
-                            probe, self.mapping, baseline=baseline)
+                            probe, existing, baseline=baseline)
             except Exception as e:
                 logger.error(f'手机投屏: 自动定位按钮失败({e})')
                 self.hint.setText(f'自动定位失败: {e}')

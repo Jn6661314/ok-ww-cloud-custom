@@ -169,6 +169,17 @@ class PhoneMirrorInteraction(BaseInteraction):
 
         return normalize((cx, cy)), normalize(points[str(key).strip().lower()])
 
+    @staticmethod
+    def _normalize_key(key):
+        return str(key).strip().lower()
+
+    def _release_other_joystick_keys(self, key):
+        """同一时刻只保留一个摇杆触点, 避免多点相互抵消变成划屏。"""
+        current = self._normalize_key(key)
+        for held in list(self._held_keys):
+            if held != current and isinstance(self._held_keys[held], dict):
+                self.send_key_up(held)
+
     def send_key(self, key, down_time=0.02):
         """按键: 有键位映射就发触点, 没有才退回手机按键事件。
 
@@ -182,9 +193,11 @@ class PhoneMirrorInteraction(BaseInteraction):
         """
         # 方向键要像摇杆一样「按住中心 -> 拖到方向 -> 松开」, 普通点一下
         # 只会让角色轻轻挪一下, 走位任务会一直原地打转。
-        if str(key).strip().lower() in keymap.DIRECTION_KEYS and self._joystick_point_pair(key):
+        if (self._normalize_key(key) in keymap.DIRECTION_KEYS
+                and self._joystick_point_pair(key)):
             self.send_key_down(key)
-            time.sleep(max(down_time, 0.02))
+            # 按下和拖动之间留一点时间, 否则手机会把它读成一次甩动(划屏)。
+            time.sleep(max(down_time, 0.05))
             self.send_key_up(key)
             return True
         point = self._key_point(key)
@@ -205,21 +218,25 @@ class PhoneMirrorInteraction(BaseInteraction):
         框架基类这两个方法是空的, 所以以前工坊代码里 ``key_down/key_up``
         在真机投屏下什么都不会发生 —— 表现就是"技能轴不生效"。
         """
+        name = self._normalize_key(key)
         pair = self._joystick_point_pair(key)
         if pair is not None:
+            self._release_other_joystick_keys(name)
             center, direction = pair
-            self._held_keys[key] = {'center': center, 'direction': direction}
+            self._held_keys[name] = {'center': center, 'direction': direction}
             self.capture.send_touch(TOUCH_DOWN, *center)
+            # 先让游戏确认按下, 再拖到方向点; 瞬间跳过去会被当成划屏手势。
+            time.sleep(0.03)
             self.capture.send_touch(TOUCH_MOVE, *direction)
             return True
         point = self._key_point(key)
         if point is None:
             return super().send_key_down(key)
-        self._held_keys[key] = point
+        self._held_keys[name] = point
         return self.capture.send_touch(TOUCH_DOWN, *point)
 
     def send_key_up(self, key):
-        held = self._held_keys.pop(key, None)
+        held = self._held_keys.pop(self._normalize_key(key), None)
         if isinstance(held, dict):
             return self.capture.send_touch(TOUCH_UP, *held['direction'])
         if held is None:

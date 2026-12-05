@@ -23,6 +23,8 @@ for path in (WORK, CUSTOM):
 from ok.device.capture_methods.phone_mirror_socket import (  # noqa: E402
     TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP)
 from ok.device.interaction_methods.phone_mirror import PhoneMirrorInteraction  # noqa: E402
+from ok.device.interaction_methods.phone_mirror_desktop import (  # noqa: E402
+    DesktopPhoneMirrorInteraction)
 from src import phone_mirror_button_detect as detect  # noqa: E402
 from src import phone_mirror_keymap as keymap  # noqa: E402
 from src import phone_mirror_keymap_ui as keymap_ui  # noqa: E402
@@ -136,13 +138,13 @@ class AutoLocateTest(unittest.TestCase):
     def test_joystick_layout_requires_all_four_directions(self):
         points = {'w': (0.2, 0.6), 'a': (0.1, 0.7),
                   's': (0.2, 0.8), 'd': (0.3, 0.7)}
-        with patch.object(keymap, 'lookup', side_effect=points.get):
+        with patch.object(keymap, 'load', return_value=points):
             layout = keymap.joystick_layout()
         self.assertAlmostEqual(layout[0], 0.2)
         self.assertAlmostEqual(layout[1], 0.7)
         self.assertAlmostEqual(layout[2], 0.1)
         points.pop('d')
-        with patch.object(keymap, 'lookup', side_effect=points.get):
+        with patch.object(keymap, 'load', return_value=points):
             self.assertIsNone(keymap.joystick_layout())
 
     def test_direction_key_down_drags_joystick(self):
@@ -151,7 +153,7 @@ class AutoLocateTest(unittest.TestCase):
         capture = Mock()
         capture.normalize_ratio = lambda x, y: (x, y)
         interaction = PhoneMirrorInteraction(capture)
-        with patch.object(keymap, 'lookup', side_effect=points.get), \
+        with patch.object(keymap, 'load', return_value=points), \
                 patch.object(keymap, 'load_offset', return_value=(0.0, 0.0)):
             self.assertTrue(interaction.send_key_down('w'))
             self.assertTrue(interaction.send_key_up('w'))
@@ -160,6 +162,64 @@ class AutoLocateTest(unittest.TestCase):
             call(TOUCH_MOVE, 0.2, 0.6),
             call(TOUCH_UP, 0.2, 0.6),
         ])
+
+    def test_clustered_directions_are_not_treated_as_joystick(self):
+        # 用户以前点歪的键位: w/a 挤在一起, s/d 在另一头。
+        points = {'w': (0.147, 0.772), 'a': (0.160, 0.764),
+                  's': (0.212, 0.630), 'd': (0.228, 0.593)}
+        self.assertIsNone(keymap.joystick_layout_from(points))
+        with patch.object(keymap, 'load', return_value=points):
+            self.assertIsNone(keymap.joystick_layout())
+
+    def test_invalid_joystick_never_swipes_the_screen(self):
+        points = {'w': (0.147, 0.772), 'a': (0.160, 0.764),
+                  's': (0.212, 0.630), 'd': (0.228, 0.593)}
+        capture = Mock()
+        capture.normalize_ratio = lambda x, y: (x, y)
+        interaction = PhoneMirrorInteraction(capture)
+        with patch.object(keymap, 'load', return_value=points), \
+                patch.object(keymap, 'load_offset', return_value=(0.0, 0.0)):
+            interaction.send_key_down('w')
+            interaction.send_key_up('w')
+        self.assertEqual(capture.send_touch.call_args_list, [
+            call(TOUCH_DOWN, 0.147, 0.772),
+            call(TOUCH_UP, 0.147, 0.772),
+        ])
+        self.assertNotIn(TOUCH_MOVE, [c.args[0] for c in capture.send_touch.call_args_list])
+
+    def test_desktop_drag_outside_picture_is_skipped(self):
+        # 画面区识别跑偏时, 旧坐标会落到标题栏/桌面; 宁可不拖。
+        class Capture:
+            target_height = 1080
+            picture_rect = (0, 0, 1000, 500)
+
+            def picture_size(self):
+                return (1000, 500)
+
+            def get_abs_cords(self, x, y):
+                return x + 10, y + 20
+
+        class Window:
+            x = 0
+            y = 0
+            width = 100
+            height = 100
+
+            def is_foreground(self):
+                return True
+
+            def bring_to_front(self):
+                pass
+
+        points = {'w': (0.2, 0.6), 'a': (0.1, 0.7),
+                  's': (0.2, 0.8), 'd': (0.3, 0.7)}
+        interaction = DesktopPhoneMirrorInteraction(Capture(), Window())
+        controller = Mock()
+        with patch('pynput.mouse.Controller', return_value=controller), \
+                patch.object(keymap, 'load', return_value=points), \
+                patch.object(keymap, 'load_offset', return_value=(0.0, 0.0)):
+            self.assertFalse(interaction.send_key_down('w'))
+        controller.press.assert_not_called()
 
     def test_calibration_ui_exposes_auto_locate(self):
         keys = dict(keymap.CALIBRATION_KEYS)
