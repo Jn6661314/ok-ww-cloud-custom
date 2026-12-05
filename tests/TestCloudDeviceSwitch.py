@@ -48,6 +48,7 @@ class RefreshKeepsCloudTest(unittest.TestCase):
         manager = bare_manager('browser', {'browser': browser,
                                            'pc_phone_mirror': mirror_device('pc_phone_mirror')})
         manager.phone_mirror_engine_mode = True
+        manager._cloud_device_selected = True
         manager._ensure_preferred_phone_mirror()
         self.assertEqual(manager.config['preferred'], 'browser')
 
@@ -63,6 +64,51 @@ class RefreshKeepsCloudTest(unittest.TestCase):
                                       'pc_phone_mirror_desktop': mirror_device()})
         manager._ensure_preferred_phone_mirror()
         self.assertEqual(manager.config['preferred'], 'pc_phone_mirror_desktop')
+
+    def test_startup_stale_browser_is_repaired_when_mirror_mode_active(self):
+        """启动时配置仍是投屏, 只剩上次会话留下的 preferred=browser。
+
+        日志 2026-12-06 00:16:31: 投屏窗口在线, 但刷新被旧 browser 守卫挡住,
+        必须手动切一次云再切回。这里必须直接纠正到投屏设备。
+        """
+        browser = {'imei': 'browser', 'device': 'browser'}
+        manager = bare_manager('browser', {'browser': browser,
+                                           'pc_phone_mirror_desktop': mirror_device()})
+        manager.phone_mirror_mode = True
+        manager.stream_window_mode = True
+        manager._cloud_device_selected = False
+        manager._ensure_preferred_phone_mirror()
+        self.assertEqual(manager.config['preferred'], 'pc_phone_mirror_desktop',
+                         '旧会话残留的 browser 不该挡住本次投屏刷新')
+
+    def test_explicit_cloud_selection_still_keeps_browser(self):
+        """只有本次会话明确选过云游戏, 后台刷新才保留 browser。"""
+        browser = {'imei': 'browser', 'device': 'browser'}
+        manager = bare_manager('browser', {'browser': browser,
+                                           'pc_phone_mirror_desktop': mirror_device()})
+        manager.phone_mirror_mode = True
+        manager.stream_window_mode = True
+        manager._cloud_device_selected = True
+        manager._ensure_preferred_phone_mirror()
+        self.assertEqual(manager.config['preferred'], 'browser')
+
+    def test_set_preferred_device_marks_explicit_cloud_choice(self):
+        """下拉/云启动显式选 browser 会立标记; 选回投屏会清掉。"""
+        browser = {'imei': 'browser', 'device': 'browser'}
+        manager = bare_manager('pc_phone_mirror_desktop',
+                               {'browser': browser,
+                                'pc_phone_mirror_desktop': mirror_device()})
+        manager.phone_mirror_mode = True
+        manager.stream_window_mode = True
+        with patch.object(manager, 'start'):
+            manager.set_preferred_device('browser')
+        self.assertTrue(manager._cloud_device_selected)
+        manager._ensure_preferred_phone_mirror()
+        self.assertEqual(manager.config['preferred'], 'browser')
+
+        with patch.object(manager, 'start'):
+            manager.set_preferred_device('pc_phone_mirror_desktop')
+        self.assertFalse(manager._cloud_device_selected)
 
 
 class ComboSelectionTest(unittest.TestCase):

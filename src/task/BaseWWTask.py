@@ -93,6 +93,18 @@ CONFIRM_BUTTON_TEXTS = ('确认', '確定', '确定', re.compile(r'确\s*认|確
 CONFIRM_BUTTON_SEARCH_BOX = (0.3, 0.3, 0.7, 0.85)
 # 安卓索拉指南左列的类别图标(PC 模板), 用于判断书是否已经打开
 ANDROID_BOOK_TAB_FEATURES = ('gray_book_quest', 'gray_book_boss', 'gray_book_weekly', 'gray_book_all_monsters')
+# 首领书里的「无音区」子分类: PC 端 open_boss_book 点写死 (0.24, 0.73),
+# 但移动端(手机投屏)书页布局完全不同 —— 实测日志 2026-12-02:
+#   left_click wuyin (461, 788) -> can't find boss_proceed -> 每日任务中断
+# 项目里本来就有 book_wuyin 模板(四角星图标, 1920x1080 @ 209,493)却从没用上。
+# 触屏端改为先按模板定位再点, 定位不到才回退固定坐标。
+ANDROID_BOOK_SUB_TAB_FEATURES = {
+    'wuyin': 'book_wuyin',
+}
+# 子分类图标在书页面板内的搜索范围(相对全屏)。手机投屏书页是移动端布局,
+# 无音区图标不在 PC 的 0.24/0.73; 给一个较宽的面板区域让模板自己找。
+ANDROID_BOOK_SUB_TAB_BOX = (0.0, 0.12, 0.55, 0.92)
+ANDROID_BOOK_SUB_TAB_THRESHOLD = 0.55
 # MuMu 手游只有 1/2 两颗切换键, 对应当前编队中不在场的两个队友。
 # 队伍识别以配置的编队为准, 不在战斗期间做画面 OCR(技能特效/伤害数字
 # 会干扰徽章识别, 造成误判)。
@@ -2398,10 +2410,65 @@ class BaseWWTask(BaseTask):
         self.send_key_up('alt')
         self.sleep(0.5)
 
+    def find_book_sub_tab(self, name):
+        """触屏端在书页面板里按模板定位子分类图标(如「无音区」)。
+
+        PC 端 open_boss_book 点写死的 (0.24, 0.73), 但手机投屏是移动端布局,
+        这个点会偏到别处 —— 2026-12-02 实测点完 wuyin 立刻 can't find
+        boss_proceed, 每天的无音区体力任务整条中断。项目里本来就有
+        book_wuyin 模板却从没接上, 这里补上: 先 NCC, 再用笔画 IoU 兜底
+        (PC 模板在移动端 NCC 常常命中空白, 笔画 IoU 对缩放/明暗不敏感)。
+
+        认不出来返回 None, 让调用方回退固定坐标 —— 宁可维持老行为, 不猜位置。
+        """
+        feature = ANDROID_BOOK_SUB_TAB_FEATURES.get(name)
+        if not feature:
+            return None
+        box = self.box_of_screen(*ANDROID_BOOK_SUB_TAB_BOX)
+        hit = self.find_one(feature, box=box,
+                            threshold=ANDROID_BOOK_SUB_TAB_THRESHOLD)
+        if hit is not None:
+            return hit
+        # 笔画 IoU 兜底: 复用左列类别图标那套掩码配对, 但范围用子分类面板。
+        frame = self.executor.nullable_frame()
+        template = self.get_feature_template(feature)
+        if frame is None or template is None:
+            return None
+        try:
+            h, w = frame.shape[:2]
+            x0 = int(w * ANDROID_BOOK_SUB_TAB_BOX[0])
+            y0 = int(h * ANDROID_BOOK_SUB_TAB_BOX[1])
+            x1 = int(w * ANDROID_BOOK_SUB_TAB_BOX[2])
+            y1 = int(h * ANDROID_BOOK_SUB_TAB_BOX[3])
+            screen_bin = android_book.stroke_mask(frame)[y0:y1, x0:x1]
+            variants = android_book._template_variants(template)
+            best = None
+            for tpl in variants:
+                found = android_book._best_match(screen_bin, tpl)
+                if found and (best is None or found[0] > best[0]):
+                    best = found
+            if best is None or best[0] < android_book.FALLBACK_IOU:
+                return None
+            score, loc, th, tw = best
+            self.log_debug(f'find_book_sub_tab: {name} 笔画IoU={score:.3f}')
+            return Box(x=x0 + loc[0], y=y0 + loc[1], width=tw, height=th,
+                       confidence=score, name=feature)
+        except Exception as e:
+            self.log_debug(f'find_book_sub_tab failed: {e}')
+            return None
+
     def open_boss_book(self, name, after_sleep=2):
         self.log_info(self.tr('open_boss_book {name}').format(name=name))
-        x = 0.24
         self.sleep(0.4)
+        # 触屏(手机投屏/MuMu)先按模板定位子分类图标, 认出来就点图标;
+        # 认不出来再走 PC 写死坐标(老行为)。PC/云游戏完全不变。
+        if getattr(self.touch, 'is_touch', False):
+            sub_tab = self.find_book_sub_tab(name)
+            if sub_tab is not None:
+                self.log_info(self.tr('found book sub tab {name} by template').format(name=name))
+                self.click_box(sub_tab, after_sleep=after_sleep, name=name)
+                return
+        x = 0.24
         if name == 'ningsu':
             y = 0.4
         elif name == 'moni':

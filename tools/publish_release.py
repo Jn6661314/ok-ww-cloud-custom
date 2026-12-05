@@ -28,6 +28,7 @@ RELEASES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 
 # git tag -> (release 标题, 目标 commit)
 PLAN = [
+    ('v1.8.39', 'v1.8.39 · 手机投屏在线刷新修复 + 战斗划屏/无音区点击修正（手机投屏仍未完成） / Fix mirror online refresh, combat swipes and Tacet clicks (phone mirroring still incomplete)', 'HEAD'),
     ('v1.8.38', 'v1.8.38 · 投屏菜单合并与低清战斗识别适配（手机投屏仍未完成） / Merged mirror menu and low-res combat recognition (phone mirroring still incomplete)', 'HEAD'),
     ('v1.8.37', 'v1.8.37 · 修云游戏切换与无音区卡死 / Fix cloud switching and Tacet realm stalls', 'HEAD'),
     ('v1.8.36', 'v1.8.36 · 合入官方 v3.8.19 基线 / Rebase onto upstream v3.8.19', 'HEAD'),
@@ -103,6 +104,9 @@ PLAN = [
 # tag -> [(本地文件, 附件显示名)]; 只在发布时上传, 同名附件已存在会先删后传(幂等)。
 # 路径相对仓库根目录, 允许 ../ 指到仓库外(成品包不放进 git)。
 ASSETS = {
+    'v1.8.39': [
+        ('../_pkg/ok-ww-custom-v1.8.39-full.7z', 'ok-ww-custom-v1.8.39-full.7z'),
+    ],
     'v1.8.38': [
         ('../_pkg/ok-ww-custom-v1.8.38-full.7z', 'ok-ww-custom-v1.8.38-full.7z'),
     ],
@@ -289,14 +293,16 @@ def main():
                 continue
             print(f'[tag] {tag} -> {commit} (本地)')
 
+        if dry_run:
+            # 以前 dry-run 在 push tag 之后才判断, 会把 tag 指到旧提交;
+            # 现在 dry-run 只打印动作, 不碰本地/远端 tag。
+            print(f'[dry-run] 将发布 {tag} ({len(body)} 字符正文)')
+            continue
+
         # 2) 推送 tag
         r = git('push', 'origin', tag)
         if r.returncode != 0 and 'already exists' not in r.stderr:
             print(f'[warn] {tag}: push tag 失败: {r.stderr.strip()}')
-
-        if dry_run:
-            print(f'[dry-run] 将发布 {tag} ({len(body)} 字符正文)')
-            continue
 
         payload = {
             'tag_name': tag,

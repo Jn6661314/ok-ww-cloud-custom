@@ -127,6 +127,10 @@ class DeviceManager:
         # 点击直接变成手机上的触点(不再需要安装 NectarLink 桌面端)。
         self.phone_mirror_engine_mode = False
         self.phone_mirror_engine = None
+        # 本次会话里用户是否明确选了云游戏。启动时 devices.json 里残留的
+        # preferred=browser 不算 —— 那是上次退出时留下的状态, 不能让后台刷新
+        # 一直守着它, 否则投屏窗口在线也刷不出"在线/选中"。
+        self._cloud_device_selected = False
         # 已经最大化过的投屏窗口(hwnd), 避免反复抢用户窗口。
         self._phone_mirror_maximized_hwnd = 0
         # MuMu 网桥模式 adb 自动发现的结果缓存 {模拟器名: (serial or None, 时间戳)}。
@@ -294,6 +298,10 @@ class DeviceManager:
         self.stream_window_mode = True
         # 手机投屏: 窗口里是安卓手机画面, 任务侧要按安卓端处理。
         self.phone_mirror_mode = bool(phone)
+        if phone:
+            # 配置热更新重新打开投屏: 之前的云游戏选择已经作废, 允许刷新把
+            # preferred 从残留的 browser 纠正回投屏设备。
+            self._cloud_device_selected = False
         # 清掉鸣潮客户端的 exe / 窗口类限制, 改成只按标题匹配远控窗口;
         # top_hwnd_class 原本用于 PC 登录器, 对远控窗口没有意义。
         # 没填标题时 pattern=None, update_pc_device 会枚举所有可见窗口供用户在下拉里选。
@@ -393,6 +401,7 @@ class DeviceManager:
         self.phone_mirror_engine = engine
         self.phone_mirror_engine_mode = engine is not None
         if engine is not None:
+            self._cloud_device_selected = False
             # 投屏设备在任务侧要按安卓端处理(编队识别/切人/大世界判定)。
             self.phone_mirror_mode = True
             self.stream_window_mode = True
@@ -773,7 +782,21 @@ class DeviceManager:
         # 用户明确切到云游戏后, 后台刷新不能再把他拉回投屏窗口:
         # 打开下拉选「云游戏」→ device_manager.start() → do_refresh() 这条链路
         # 曾经把 preferred 改回 pc_*, 浏览器刚起来就被关掉, 表现为切不到云游戏。
-        if preferred is not None and preferred.get('device') == 'browser':
+        #
+        # 但"本次会话明确选过"是必要条件。日志 2026-12-06 00:16:31 的情况是:
+        # 配置还是手机投屏, 上一次会话选云游戏留下的 preferred=browser 被一起
+        # 读回来, 守卫把每次刷新都挡住, 投屏窗口明明在线却刷不出在线/选中,
+        # 必须手动切一次云网页再切回去。启动时不能把旧 browser 当用户选择。
+        phone_mirror_active = (
+            getattr(self, 'phone_mirror_mode', False)
+            or getattr(self, 'phone_mirror_engine_mode', False)
+            or getattr(self, 'stream_window_mode', False)
+        )
+        cloud_selected_now = (
+            getattr(self, '_cloud_device_selected', False)
+            or not phone_mirror_active
+        )
+        if preferred is not None and preferred.get('device') == 'browser' and cloud_selected_now:
             logger.info('手机投屏: 当前设备是云游戏, 刷新不改回投屏设备。')
             return
         candidates = [d for d in self.device_dict.values() if d.get('phone_mirror')]
@@ -960,6 +983,9 @@ class DeviceManager:
             else:
                 logger.warning(f'no devices')
                 return
+        # 只有显式选中的设备才是"用户这次真的要云游戏"; 启动时从 devices.json
+        # 读回来的 browser 不会走这里, 所以不会被误当成新选择。
+        self._cloud_device_selected = bool(preferred.get('device') == 'browser')
         if self.config.get("preferred") != imei:
             logger.info(f'preferred device did change {imei}')
             self.config["preferred"] = imei
@@ -1527,6 +1553,7 @@ class DeviceManager:
         logger.info('clear_devices')
         self.device_dict.clear()
         self.config['preferred'] = ''
+        self._cloud_device_selected = False
         self.config['selected_hwnd'] = 0
         self.config['pc_full_path'] = ''
         self._device = None
