@@ -187,7 +187,16 @@ class DesktopPhoneMirrorInteraction(PynputInteraction):
 
     def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.01,
               move=False, key="left"):
-        """普通点击也要吃整体偏移, 并且和键位点击一样先提窗。"""
+        """普通点击也要吃整体偏移, 并且和键位点击一样先提窗。
+
+        投屏窗口下中键一律跳过: 手游不认鼠标中键, 而 Pynput 会先把物理
+        鼠标从当前位置(普攻按钮)大幅移到画面中心再按中键, NectarLink 把
+        这段轨迹读成触摸滑动, 系统当成上滑手势退出应用。锁敌已改用已校准
+        的 y 键点一下屏幕, 不需要中键。
+        """
+        if key == 'middle':
+            logger.debug('桌面投屏: 跳过中键点击(投屏下无效且会造成划屏)')
+            return False
         held_joystick = self._suspend_held_joystick() if key == 'left' else None
         try:
             if not self._ensure_foreground():

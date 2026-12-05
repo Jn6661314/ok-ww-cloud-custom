@@ -102,12 +102,18 @@ class CombatCheck(BaseWWTask):
         self._target_retried_this_episode = False
 
     def tap_target(self, **kwargs):
-        """锁敌: PC/云游戏用鼠标中键; 安卓端(MuMu)用 Y 键。
+        """锁敌: PC/云游戏用鼠标中键; 安卓端(MuMu/手机投屏)用 Y 键。
 
         MuMu 走 is_adb() 分支, 中键点击不会触发游戏内锁敌,
         必须用 Y 键(模拟器键位映射里的锁定目标键)才能锁定并进入战斗。
+
+        手机投屏必须显式判定: 设备列表刷新间隙 is_adb() 会短暂返回 False,
+        这时落到 middle_click 会让桌面端物理鼠标从普攻位置大幅移动到画面
+        中心, NectarLink 读成触摸滑动(上滑=回主页), 战斗中应用直接退出。
+        投屏下锁敌只用已校准的 y 键点一下屏幕, 绝不发中键。
         """
-        if self.is_adb():
+        phone_mirror = getattr(getattr(self, 'touch', None), 'is_phone_mirror', False) is True
+        if phone_mirror or self.is_adb():
             self.send_key('y', **kwargs)
         else:
             self.middle_click(**kwargs)

@@ -23,6 +23,24 @@ from src.task import android_book
 logger = Logger.get_logger(__name__)
 # 投屏下某个校准键没绑时只提示一次, 否则连招循环会把日志刷爆。
 _PHONE_MIRROR_UNMAPPED_WARNED = set()
+
+
+def phone_mirror_combat_no_move(task, key):
+    """战斗中手机投屏不发方向/摇杆输入(大世界寻路不受影响)。
+
+    手游战斗是站桩输出, 本来就不需要走位; 而投屏下 w/a/s/d 不是点一下
+    方向图标, 而是「按住摇杆中心 -> 拖到方向 -> 松开」的滑动手势。它和
+    技能点击/锁敌交错时会被 NectarLink 读成划屏, 甚至触发系统的上滑回
+    主页, 表现就是战斗中画面莫名滑动、应用退出。
+
+    ``send_key_up`` 永远放行, 否则之前按住的摇杆会卡住。写成模块级函数,
+    让用 SimpleNamespace 直接调 send_key 的测试也能走同一判断。
+    """
+    if getattr(getattr(task, 'touch', None), 'is_phone_mirror', False) is not True:
+        return False
+    if str(key).strip().lower() not in ('w', 'a', 's', 'd'):
+        return False
+    return bool(getattr(task, '_in_combat', False))
 number_re = re.compile(r'(\d+)')
 stamina_re = re.compile(r'(\d+)/(\d+)')
 LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNORECASE), '登入']
@@ -308,6 +326,9 @@ class BaseWWTask(BaseTask):
         """
         if self.touch.is_touch and str(key).lower() in ('esc', 'escape'):
             key = TOUCH_MENU_BACK_KEY
+        if phone_mirror_combat_no_move(self, key):
+            logger.debug(f'手机投屏: 战斗中忽略移动键 {key}')
+            return False
         if getattr(self.touch, 'is_phone_mirror', False) is True:
             # 框架的 validate_key 只认单字符和 VALID_NAMED_KEYS, battle_pass /
             # f2 / f_break 这类语义键不在其中 —— 以前一到这里就抛
@@ -348,6 +369,9 @@ class BaseWWTask(BaseTask):
 
     def send_key_down(self, key, after_sleep=0):
         """安卓模拟器长按走位 / 手机投屏长按技能: 按下后保持到 send_key_up。"""
+        if phone_mirror_combat_no_move(self, key):
+            logger.debug(f'手机投屏: 战斗中忽略长按移动键 {key}')
+            return False
         if getattr(self.touch, 'is_phone_mirror', False):
             # 工坊角色代码用 key_down/key_up 表达"按住这个技能/方向轴"。
             # 已校准的键在投屏下必须变成"手指按住", 不能走 PC 键盘事件。
