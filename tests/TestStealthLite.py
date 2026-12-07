@@ -90,6 +90,7 @@ class LoadEnabledTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with patch.dict(os.environ, {'APPDATA': d}):
                 self.assertFalse(sl.load_enabled())
+                self.assertEqual(sl.load_config(), {'enable': False, 'only_pc_exe': True})
 
     def test_enable_true(self):
         with tempfile.TemporaryDirectory() as d:
@@ -98,6 +99,17 @@ class LoadEnabledTest(unittest.TestCase):
                 f.write('{"enable": true}')
             with patch.dict(os.environ, {'APPDATA': d}):
                 self.assertTrue(sl.load_enabled())
+                self.assertTrue(sl.load_config()['only_pc_exe'])
+
+    def test_only_pc_exe_false(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'ok-ww-custom'))
+            with open(os.path.join(d, 'ok-ww-custom', 'stealth_lite.json'), 'w', encoding='utf-8') as f:
+                f.write('{"enable": true, "only_pc_exe": false}')
+            with patch.dict(os.environ, {'APPDATA': d}):
+                cfg = sl.load_config()
+                self.assertTrue(cfg['enable'])
+                self.assertFalse(cfg['only_pc_exe'])
 
     def test_bad_json_is_false(self):
         with tempfile.TemporaryDirectory() as d:
@@ -114,6 +126,76 @@ class LoadEnabledTest(unittest.TestCase):
                 f.write('{"enable": false}')
             with patch.dict(os.environ, {'APPDATA': d}):
                 self.assertFalse(sl.load_enabled())
+
+
+class LocalPcExeTest(unittest.TestCase):
+    """只有本地 PC 客户端才启用减特征层。"""
+
+    @staticmethod
+    def make_dm(preferred='pc', **flags):
+        from types import SimpleNamespace
+        dm = SimpleNamespace(
+            get_preferred_device=lambda: preferred,
+            stream_window_mode=False,
+            phone_mirror_mode=False,
+            phone_mirror_engine_mode=False,
+            in_child_session=False,
+        )
+        for k, v in flags.items():
+            setattr(dm, k, v)
+        return dm
+
+    def test_no_manager_is_false(self):
+        self.assertFalse(sl.is_local_pc_exe(None))
+
+    def test_local_pc_windows_is_true(self):
+        dm = self.make_dm({'device': 'windows', 'imei': ''})
+        self.assertTrue(sl.is_local_pc_exe(dm))
+
+    def test_cloud_browser_is_false(self):
+        dm = self.make_dm({'device': 'browser', 'imei': 'browser'})
+        self.assertFalse(sl.is_local_pc_exe(dm))
+
+    def test_phone_mirror_device_is_false(self):
+        dm = self.make_dm({'device': 'windows', 'phone_mirror': True})
+        self.assertFalse(sl.is_local_pc_exe(dm))
+
+    def test_stream_window_mode_is_false(self):
+        dm = self.make_dm({'device': 'windows'}, stream_window_mode=True)
+        self.assertFalse(sl.is_local_pc_exe(dm))
+
+    def test_phone_mirror_engine_mode_is_false(self):
+        dm = self.make_dm({'device': 'windows'}, phone_mirror_engine_mode=True)
+        self.assertFalse(sl.is_local_pc_exe(dm))
+
+    def test_child_session_is_false(self):
+        dm = self.make_dm({'device': 'windows'}, in_child_session=True)
+        self.assertFalse(sl.is_local_pc_exe(dm))
+
+    def test_no_device_ready_is_false(self):
+        self.assertFalse(sl.is_local_pc_exe(self.make_dm(None)))
+
+    def test_should_enable_respects_only_pc_exe(self):
+        # enable=true, only_pc_exe=true, 但当前是云游戏 -> 不启用
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'ok-ww-custom'))
+            with open(os.path.join(d, 'ok-ww-custom', 'stealth_lite.json'), 'w', encoding='utf-8') as f:
+                f.write('{"enable": true}')
+            with patch.dict(os.environ, {'APPDATA': d}):
+                cloud = self.make_dm({'device': 'browser'})
+                self.assertFalse(sl.should_enable(cloud))
+                pc = self.make_dm({'device': 'windows'})
+                self.assertTrue(sl.should_enable(pc))
+
+    def test_should_enable_forced_all_devices(self):
+        # only_pc_exe=false 时云游戏也允许(用户显式要求)
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'ok-ww-custom'))
+            with open(os.path.join(d, 'ok-ww-custom', 'stealth_lite.json'), 'w', encoding='utf-8') as f:
+                f.write('{"enable": true, "only_pc_exe": false}')
+            with patch.dict(os.environ, {'APPDATA': d}):
+                cloud = self.make_dm({'device': 'browser'})
+                self.assertTrue(sl.should_enable(cloud))
 
 
 class QueryProcessNameTest(unittest.TestCase):

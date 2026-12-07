@@ -5,7 +5,10 @@
 归类的固定特征，不能、也不承诺防止封号。真正决定是否封号的是服务端
 的行为统计（固定路线、毫秒级反应、长时间运行），客户端无法改变。
 
-开关：config.py 的 ``Stealth Lite Enable``（默认 False）。
+开关：``%APPDATA%/ok-ww-custom/stealth_lite.json``，``{"enable": true}`` 才启用。
+另有 ``only_pc_exe``（默认 true）：仅当运行在**本地 PC 游戏客户端 exe** 时启用；
+云游戏、手机投屏（内置引擎/桌面端）、远控串流窗口一律跳过——这些场景没有本地
+ACE 可规避，减特征没有意义，也不该干扰投屏窗口匹配与输入节奏。
 关闭时本模块完全不改动任何东西；开启时做四件事：
 
 1. 日志脱敏：在 ``logging.LogRecord.getMessage`` 层把产品名、安装路径、
@@ -226,23 +229,76 @@ def is_enabled() -> bool:
     return _state['enabled']
 
 
-def load_enabled() -> bool:
-    """从可选的本地配置文件读取开关，默认关闭。
+def load_config() -> dict:
+    """读取本地配置，默认 ``{"enable": False, "only_pc_exe": True}``。
 
-    路径：``%APPDATA%/ok-ww-custom/stealth_lite.json``，内容形如 ``{"enable": true}``。
+    路径：``%APPDATA%/ok-ww-custom/stealth_lite.json``。
     不接进 UI 是有意的：这个实验层默认关闭、且不承诺防封，普通用户不该误开。
-    读不到、坏 JSON、缺字段一律当关闭，绝不抛异常影响启动。
+    读不到、坏 JSON、缺字段一律按默认，绝不抛异常影响启动。
     """
+    result = {'enable': False, 'only_pc_exe': True}
     try:
         base = os.environ.get('APPDATA') or os.path.expanduser('~')
         path = os.path.join(base, 'ok-ww-custom', 'stealth_lite.json')
         if not os.path.isfile(path):
-            return False
+            return result
         import json
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         if not isinstance(data, dict):
-            return False
-        return bool(data.get('enable', False))
+            return result
+        result['enable'] = bool(data.get('enable', False))
+        result['only_pc_exe'] = bool(data.get('only_pc_exe', True))
     except Exception:
+        pass
+    return result
+
+
+def load_enabled() -> bool:
+    """兼容旧调用：只返回 enable。"""
+    return load_config()['enable']
+
+
+def is_local_pc_exe(device_manager) -> bool:
+    """当前是否运行在**本地 PC 游戏客户端**（鸣潮 Windows exe）。
+
+    只有这一种场景有本地 ACE 反作弊、减特征才有意义。以下一律返回 False：
+      * 云游戏（browser 设备）
+      * 手机投屏内置引擎 / 桌面端（NectarLink 窗口）
+      * 远控串流窗口（UU远程/ToDesk/向日葵/Parsec/Moonlight）
+      * 设备管理器还没准备好（保守跳过，宁可不启用也不误开）
+
+    判定用 device_manager 上现成的模式标志，不新开线程、不改框架状态。
+    """
+    if device_manager is None:
         return False
+    for flag in ('stream_window_mode', 'phone_mirror_mode', 'phone_mirror_engine_mode'):
+        if getattr(device_manager, flag, False):
+            return False
+    try:
+        if getattr(device_manager, 'in_child_session', False):
+            return False
+    except Exception:
+        pass
+    try:
+        preferred = device_manager.get_preferred_device()
+    except Exception:
+        preferred = None
+    if isinstance(preferred, dict):
+        # 云游戏设备 id 就是 browser; 投屏伪设备带 phone_mirror 标记
+        if str(preferred.get('device', '')).lower() == 'browser':
+            return False
+        if preferred.get('phone_mirror'):
+            return False
+    # 没拿到设备信息时保守返回 False：宁可 PC 端也不误开到投屏/云游戏上。
+    return preferred is not None
+
+
+def should_enable(device_manager) -> bool:
+    """综合配置与设备：enable 为真，且（不限制 PC 或当前确为本地 PC exe）。"""
+    cfg = load_config()
+    if not cfg['enable']:
+        return False
+    if cfg['only_pc_exe']:
+        return is_local_pc_exe(device_manager)
+    return True
