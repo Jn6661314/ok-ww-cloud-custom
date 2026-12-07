@@ -146,6 +146,9 @@ RELATIVE_FILES = [
     # 启动时按「远控/串流窗口」配置切换（globals 里挂载）
     'src/stream_window.py',
     'src/globals.py',
+    # 低侵入「减特征」层(opt-in, 默认关闭): 日志脱敏/关遥测/输入抖动/句柄权限收敛。
+    # 只按本地 stealth_lite.json 开关启用, 不碰投屏窗口, 不做内存/内核隐藏。
+    'src/stealth_lite.py',
     # 手机投屏(NectarLink)：用真机投屏代替 MuMu 模拟器（下载入口 + 窗口识别）
     'src/phone_mirror.py',
     # 手机投屏配置迁移：两个旧菜单(手机投屏(NectarLink) / 手机投屏(内置引擎))

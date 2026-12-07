@@ -28,6 +28,7 @@ RELEASES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 
 # git tag -> (release 标题, 目标 commit)
 PLAN = [
+    ('v1.9.0', 'v1.9.0 · 合入官方 v3.8.21 + 默认关闭的低侵入减特征层（手机投屏仍未完成） / Rebase onto v3.8.21 and add an opt-in low-intrusion feature-reduction layer (phone mirroring still incomplete)', 'HEAD'),
     ('v1.8.39', 'v1.8.39 · 手机投屏在线刷新修复 + 战斗划屏/无音区点击修正（手机投屏仍未完成） / Fix mirror online refresh, combat swipes and Tacet clicks (phone mirroring still incomplete)', 'HEAD'),
     ('v1.8.38', 'v1.8.38 · 投屏菜单合并与低清战斗识别适配（手机投屏仍未完成） / Merged mirror menu and low-res combat recognition (phone mirroring still incomplete)', 'HEAD'),
     ('v1.8.37', 'v1.8.37 · 修云游戏切换与无音区卡死 / Fix cloud switching and Tacet realm stalls', 'HEAD'),
@@ -104,6 +105,9 @@ PLAN = [
 # tag -> [(本地文件, 附件显示名)]; 只在发布时上传, 同名附件已存在会先删后传(幂等)。
 # 路径相对仓库根目录, 允许 ../ 指到仓库外(成品包不放进 git)。
 ASSETS = {
+    'v1.9.0': [
+        ('../_pkg/ok-ww-custom-v1.9.0-full.7z', 'ok-ww-custom-v1.9.0-full.7z'),
+    ],
     'v1.8.39': [
         ('../_pkg/ok-ww-custom-v1.8.39-full.7z', 'ok-ww-custom-v1.8.39-full.7z'),
     ],

@@ -140,6 +140,8 @@ class RetargetPatienceTest(unittest.TestCase):
         check.target_enemy_time_out = 20
         check.tap_target = Mock()
         check.next_frame = Mock()
+        # 上游 v3.8.21 的点后 settle 会走 super(BaseWWTask,self).sleep -> executor.sleep
+        check._executor = SimpleNamespace(sleep=Mock(), reset_scene=Mock())
         clock = [1000.0]
 
         def fake_time():
@@ -160,6 +162,8 @@ class RetargetPatienceTest(unittest.TestCase):
         check.target_enemy_time_out = 20
         check.tap_target = Mock()
         check.next_frame = Mock()
+        # 上游 v3.8.21 的点后 settle 会走 super(BaseWWTask,self).sleep -> executor.sleep
+        check._executor = SimpleNamespace(sleep=Mock(), reset_scene=Mock())
         clock = [1000.0]
 
         def fake_time():

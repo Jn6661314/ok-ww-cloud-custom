@@ -35,6 +35,12 @@ CLOUD_LOCK_SEARCH_BOX = (0.62, 0.85, 0.84, 0.95)
 CLOUD_LOCK_GOLD_RATIO = 0.02
 # 云游戏画面有串流延迟, 中键锁定后要等更久才能看到金圈, 点得太快会把刚锁定的目标又切掉
 CLOUD_RETARGET_INTERVAL = 0.8
+CLOUD_RETARGET_SETTLE = 0.4
+# PC 重锁: 中键是锁定/解锁切换键。点完如果立刻用点击前的旧帧判定, 就会以为还没锁上
+# 而再点一次, 而锁定状态下再按中键会解除锁定, 于是形成"锁上-解除"的高频振荡
+# (日志里每 0.6s 一条 target lost)。所以点完先等锁定生效、刷新帧, 再判定。
+RETARGET_SETTLE = 0.2
+RETARGET_CLICK_INTERVAL = 0.45
 # 串流血条的渐变/压缩会让同一条血条仅约 60% 像素落在颜色范围内。
 CLOUD_HEALTH_BAR_FILL = 0.6
 # 安卓(手游)端谐振破坏检测:
@@ -114,9 +120,9 @@ class CombatCheck(BaseWWTask):
         """
         phone_mirror = getattr(getattr(self, 'touch', None), 'is_phone_mirror', False) is True
         if phone_mirror or self.is_adb():
-            self.send_key('y', **kwargs)
+            return self.send_key('y', **kwargs)
         else:
-            self.middle_click(**kwargs)
+            return self.middle_click(**kwargs)
 
     @property
     def in_liberation(self):
@@ -434,7 +440,7 @@ class CombatCheck(BaseWWTask):
                 return self.scene.set_in_combat()
             if self.should_check_monthly_card() and self.handle_monthly_card():
                 return self.scene.set_in_combat()
-            logger.error('target_enemy failed, try recheck break out of combat')
+            logger.info('target_enemy failed, try recheck break out of combat')
             # 手机投屏: 左侧任务栏还写着「清理残象 2/3」这类未完成的 n/m 时,
             # 说明这一波残象还没打完, 血条/锁定消失只是切波次的瞬间, 不能脱战。
             # 读不到进度返回 False, 不干预原有判据(不猜)。
@@ -640,35 +646,52 @@ class CombatCheck(BaseWWTask):
     def target_enemy(self, wait=True, time_out=None, check_health=False):
         if not wait:
             self.tap_target()
+            return
+        if self.target_visible():
+            return True
+        timeout = self.target_enemy_time_out if time_out is None else time_out
+        logger.info(f'target lost try retarget {timeout}')
+        start = time.time()
+        health_lost_start = None
+        is_browser = self.is_browser()
+        # 投屏/ADB 用 Y 键锁敌且边等边普攻, 节奏保持原来的 0.2, 不改变既有手感;
+        # PC 中键是锁定/解锁切换键, 用上游放宽的 0.45 + settle 避免"锁上-解除"振荡;
+        # 云游戏串流延迟大, 沿用 0.8 + 更长的 settle。
+        phone_mirror = getattr(getattr(self, 'touch', None), 'is_phone_mirror', False) is True
+        if is_browser:
+            interval, settle = CLOUD_RETARGET_INTERVAL, CLOUD_RETARGET_SETTLE
+        elif phone_mirror or self.is_adb():
+            interval, settle = 0.2, RETARGET_SETTLE
         else:
+            interval, settle = RETARGET_CLICK_INTERVAL, RETARGET_SETTLE
+        # 云游戏画面延迟下血条会闪断数秒, 1.2 秒就提前放弃重锁会把活目标判死。
+        health_lost_patience = CLOUD_RETARGET_HEALTH_LOST if is_browser else 1.2
+        while time.time() - start < timeout:
+            # 点锁定键 -> 等游戏应用锁定 -> 刷新帧 -> 再判定。
+            # 不能用点击前的旧帧判定后马上补点: 已锁定时再按会解除锁定, 形成"锁上-解除"振荡。
+            # 使用 BaseTask.sleep 避免经由 BaseWWTask.sleep -> check_for_monthly_card 重入 in_combat。
+            if self.tap_target(interval=interval):
+                remaining = timeout - (time.time() - start)
+                if remaining > 0:
+                    super(BaseWWTask, self).sleep(min(settle, remaining))
+            if self.is_adb():
+                # 等待 Y 键锁敌期间继续普攻(安卓无坐标点击=右下角攻击按钮),
+                # 敌人重新出现/血条恢复时保持输出, 而不是站着干等。
+                self.click(after_sleep=0.1)
+            self.next_frame()
             if self.target_visible():
                 return True
-            else:
-                timeout = self.target_enemy_time_out if time_out is None else time_out
-                logger.info(f'target lost try retarget {timeout}')
-                start = time.time()
-                health_lost_start = None
-                # 云游戏画面延迟下血条会闪断数秒, 1.2 秒就提前放弃重锁会把活目标判死。
-                health_lost_patience = CLOUD_RETARGET_HEALTH_LOST if self.is_browser() else 1.2
-                while time.time() - start < timeout:
-                    self.tap_target(interval=CLOUD_RETARGET_INTERVAL if self.is_browser() else 0.2)
-                    if self.is_adb():
-                        # 等待 Y 键锁敌期间继续普攻(安卓无坐标点击=右下角攻击按钮),
-                        # 敌人重新出现/血条恢复时保持输出, 而不是站着干等。
-                        self.click(after_sleep=0.1)
-                    if self.target_visible():
-                        return True
-                    self.next_frame()
-                    if check_health:
-                        if not self.check_health_bar():
-                            if health_lost_start is None:
-                                health_lost_start = time.time()
-                            elif time.time() - health_lost_start > health_lost_patience:
-                                logger.info('health bar disappeared during retarget')
-                                return False
-                        else:
-                            health_lost_start = None
-                return False
+            if check_health:
+                # 云游戏分支的 target_visible() 已在当前帧检查过 check_health_bar(), 避免重复识图
+                if is_browser or not self.check_health_bar():
+                    if health_lost_start is None:
+                        health_lost_start = time.time()
+                    elif time.time() - health_lost_start > health_lost_patience:
+                        logger.info('health bar disappeared during retarget')
+                        return False
+                else:
+                    health_lost_start = None
+        return False
 
     def has_health_bar(self):
         # 安卓端(手游 UI)血条带抗锯齿/渐变, 红色填充率只有 0.8~0.9;

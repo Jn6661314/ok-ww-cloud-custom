@@ -19,6 +19,18 @@ class Globals:
         self._yolo_model = None
         self.mini_map_arrow = None
         self.logged_in = False
+        # 低侵入「减特征」层(默认关闭): 只在 %APPDATA%/ok-ww-custom/stealth_lite.json
+        # 里写了 {"enable": true} 时才装。需在 Analytics 实例创建前把 analytics 置空,
+        # 所以放在 Globals 初始化的最前面。关闭时完全不改动任何东西。
+        try:
+            from src import stealth_lite
+            if stealth_lite.load_enabled():
+                app_config = getattr(getattr(og, 'app', None), 'config', None)
+                if stealth_lite.install(config=app_config, enabled=True):
+                    stealth_lite.install_input_jitter()
+                    logger.info('stealth lite: 已开启日志脱敏/关闭遥测/输入抖动(不保证防封)')
+        except Exception as e:
+            logger.warning(f'stealth lite init failed: {e}')
         # 远控/串流窗口(UU远程/ToDesk/Moonlight 等)是另一条独立的路, 先处理;
         # 手机投屏在后面, 它的优先级更高(会覆盖成手机设备)。
         self._apply_stream_window()
