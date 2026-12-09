@@ -6,13 +6,34 @@
     "Rover",
     "Suisui"
   ],
-  "totalCodes": 1,
+  "totalCodes": 2,
   "jsonUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/teams/Hsin_Rover_Suisui.json",
   "codes": [
+    {
+      "filename": "Hsin_Rover_Suisui_心雷穗标准轴_Alchemisttt_1.0.0.zip",
+      "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Hsin_Rover_Suisui_%E5%BF%83%E9%9B%B7%E7%A9%97%E6%A0%87%E5%87%86%E8%BD%B4_Alchemisttt_1.0.0.zip",
+      "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Hsin_Rover_Suisui_%E5%BF%83%E9%9B%B7%E7%A9%97%E6%A0%87%E5%87%86%E8%BD%B4_Alchemisttt_1.0.0.zip",
+      "sha256": "8e50194eda49e368a7e637b6619e43f71f922e6595d219c23c54cd85575ea35e",
+      "name": "Hsin_Rover_Suisui_心雷穗标准轴",
+      "description": "心雷穗 25 秒标准轴（简单合轴 9.2 万 DPS）。来源：B站 猫眼石攻略组《心雷穗25秒标准轴教学》。队伍：1=心月狐 / 2=雷主(漂泊者·导电) / 3=穗穗；开局必须由穗穗首发（代码会自己快速交棒到 3 号位）。【配置·共鸣链/武器】心月狐 01 ／ 雷主 00 ／ 穗穗 2。【共效】心月狐 ≥125% ／ 雷主 ≥135% ／ 穗穗 ≥260%（低于这个值会出现「协奏顶不满 → 下一棒吃不到变奏」）。【启动轴】穗a123Ea → 雷aa → 穗a12[合轴] → 雷a123[合轴] → 穗a12EQR[变奏] → 雷aE(补Q) → 心a12[合轴] → 雷aaERa[变奏] → 心aZQRea12Ea1234ZR → 变奏穗。【循环轴】穗[变]a → 雷aa → 穗a12 → 雷a123 → 穗a12E(a34)QR → 雷[变]aE(补Q) → 心a12 → 雷aERa → 心[变]aZQRea12Ea1234ZR → 变奏穗。【实现要点】合轴（穗↔雷、心→雷）用「数连段 + 提前按数字键 + 窗口内狂按 + 队伍UI确认」实现，不识别画面动作相位；窗口内没切过去就走保守分支（作者说两套耗时几乎一样）。心月狐的【终结重击·临寰宇】用「长按左键直到队伍 HUD 连续消失 3 帧」确认，没确认就补一段普攻再按（最多 2 轮）；【二段大·万阙垂天】只在确认临寰宇出手后才按 R（否则会放出【借相·应世】把心切回应世相）。雷主**先打出强化E(超负荷) 再放大招**。【环境】1920×1080 全屏窗口；已在「残响之塔·第1层」实测跑通启动轴 + 循环轴，循环轴的长时稳定性仍在观察；时间常数已按本机实机录像校准，换机器/帧率可能需要微调。",
+      "author": "Alchemisttt",
+      "version": "1.0.0",
+      "team": "Hsin, Rover, Suisui",
+      "members": [
+        "Hsin",
+        "Rover",
+        "Suisui"
+      ],
+      "size": 82114,
+      "sizeFormatted": "80.19 KB",
+      "timestamp": 1795763136,
+      "modifiedAt": "2026-11-27T07:05:36.000Z"
+    },
     {
       "filename": "Hsin_Rover_Suisui_楽山_1.1.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Hsin_Rover_Suisui_%E6%A5%BD%E5%B1%B1_1.1.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Hsin_Rover_Suisui_%E6%A5%BD%E5%B1%B1_1.1.0.zip",
+      "sha256": "cef54f710cb124c89601df74fd2b3a73c439cecb1a59b7c376a5beb16b955974",
       "name": "Hsin_Rover_Suisui",
       "description": "心雷穗轮椅轴 \n样本：61心21雷（带千古）00穗（带5阶奇幻） \n共效：心128雷168（带新雷套 首位3C声骸）穗260 \n位置：一号位穗穗 二号位雷主 三号位心 \n实机已跑通 复现难度低 轴参考B站UP长风ei 可以自己去看流程\n心雷穗 v1.1.0 优化说明（相对 v1.0.0）\n【心】\n1. 转相提速：应世心一清空就松开重击（步红尘不会被打断），从这一刻起连按 R，转相一解锁就放出。实机从清空到转相出手 1.8～2.2 秒。\n2. 万阙垂天能量不够时先攒：临寰宇之后认不出万阙垂天图标，说明大招能量不够。以前直接不放，心会一直留在照世相；现在先普攻攒能量（最多 5 秒），认出来再放，按了没出就再攒一下重按。实在攒不到还是不按 R（防止放成借相）。\n3. 万阙垂天如果把这一波怪清掉了，会等新怪刷出来（最多 4 秒）再变奏穗穗。穗穗变奏入场要打中怪才回协奏，打空的话后面大招前协奏不够；而且濯雨时从变奏那一刻才开始算，等这一下不耽误。\n\n【穗穗】\n1. 大招前协奏不到 82% 一定先补够（大招只回 20 协奏），不再因为\"濯雨时快结束\"跳过补协奏，保证大招后能变奏雷主。\n\n【通用】\n1. 修正协奏环误读：框架偶尔把已经满了的协奏环读成 99%（环满了但没认成闭合），导致多打好几下普攻才切人。现在面积已满、连续 3 帧就当满。\n\n【实机】\n10 月 9 日跑了 3 圈循环：转相在应世心清空后 1.8～2.2 秒出手；每圈万阙垂天清场后等新怪 0.15～2.2 秒再变奏穗穗。\n\n【注意】\n- 清场后等新怪最多 4 秒，整场打完等不到会照常切人。",
       "author": "楽山",

@@ -6,13 +6,14 @@
     "Chisa",
     "Ciaccona"
   ],
-  "totalCodes": 3,
+  "totalCodes": 4,
   "jsonUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/teams/Cartethyia_Chisa_Ciaccona.json",
   "codes": [
     {
       "filename": "Cartethyia_Chisa_Ciaccona_rain-z_1.0.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Cartethyia_Chisa_Ciaccona_rain-z_1.0.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Cartethyia_Chisa_Ciaccona_rain-z_1.0.0.zip",
+      "sha256": "9b31c71b902539a09cc247d66172022fb84287150fc65adba782f7c91d3dd030",
       "name": "Cartethyia_Chisa_Ciaccona",
       "description": "卡夏千5r8下落轴\n样本：61卡00夏（2阶华彩）21千\n样本共效：卡提125 夏空171 千咲134\n位置：必须1号位卡提，2号位夏空，3号位千咲\n\n使用说明：\n1.必须卡提起手，可以直接重开，卡提和夏空声骸为大卡剑\n2.【低容错战斗】【终焉矩阵】适用，针对第5轮做了特化\n3.卡提位有一点容错，其他位置无容错。\n\n测试：已经过实战测试，矩阵第一轮第一个怪起手，经过4次转火到宝箱怪，可以打出5r2，复现难度不是特别高。深塔中塔1234用于测试，可以完成战斗",
       "author": "rain-z",
@@ -32,6 +33,7 @@
       "filename": "Cartethyia_Chisa_Ciaccona_宇哥哥_1.0.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Cartethyia_Chisa_Ciaccona_%E5%AE%87%E5%93%A5%E5%93%A5_1.0.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Cartethyia_Chisa_Ciaccona_%E5%AE%87%E5%93%A5%E5%93%A5_1.0.0.zip",
+      "sha256": "64cfc7e921dc067a165131392e17d64b51c7dbe32f62ffdd78da038ddbe53bc7",
       "name": "Cartethyia_Chisa_Ciaccona",
       "description": "1.角色共鸣链本人21卡01夏01千，因为是双下落轴对2链以下的卡收益不大，辅助无要求。\n2.角色共鸣效率最低适配情况不清除，测试账号卡提109，夏空145，千咲144\n3.角色执行一号位卡提希娅\n4.是否开启自动切换治疗位：否\n5.其他必要备注：矩阵专用，只用来凹分。修改了原框架是否处于战斗状态的的逻辑判断，因为矩阵战斗中可能轴打到一半怪物死了，刷新又卡了3-4秒，所以实际不应退出战斗状态却被接管了，打出和轴不一样的操作。该轴增加了较多容错，未打出的操作会有补偿逻辑，切人会多次重试等。如果多次触发补偿操作可能无法完整打出4R2。\n6.其他不必要备注：【低容错战斗】【终焉矩阵】该轴是卡夏千终焉矩阵专用特化，其他场景未测试。\n7.版本号:1.0.0",
       "author": "宇哥哥",
@@ -51,6 +53,7 @@
       "filename": "Cartethyia_Chisa_Ciaccona_楽山_1.0.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Cartethyia_Chisa_Ciaccona_%E6%A5%BD%E5%B1%B1_1.0.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Cartethyia_Chisa_Ciaccona_%E6%A5%BD%E5%B1%B1_1.0.0.zip",
+      "sha256": "26fa42adafcb183510abc0c6bdbef4f1bb55195116595af7bb7984764fdb1b65",
       "name": "Cartethyia_Chisa_Ciaccona",
       "description": "卡夏千4R8下落轴\n样本：31卡提00夏空00千咲\n共效：卡提130 夏空140 千咲150（奶套）\n位置：一号位卡提 二号位夏空 三号位千咲\n实机已跑通，稳定度尚可，已经加了部分保底，流程中间转火可能会乱轴 在卡提R2前后问题不大。",
       "author": "楽山",
@@ -65,6 +68,25 @@
       "sizeFormatted": "29.06 KB",
       "timestamp": 1789601910,
       "modifiedAt": "2026-09-16T23:38:30.000Z"
+    },
+    {
+      "filename": "卡夏千_奉眠_2.0.0.zip",
+      "downloadUrl": "https://raw.githubusercontent.com/gangtaiyouxi-alt/ok-ww-char-code/main/codes/%E5%8D%A1%E5%A4%8F%E5%8D%83_%E5%A5%89%E7%9C%A0_2.0.0.zip",
+      "rawUrl": "https://raw.githubusercontent.com/gangtaiyouxi-alt/ok-ww-char-code/main/codes/%E5%8D%A1%E5%A4%8F%E5%8D%83_%E5%A5%89%E7%9C%A0_2.0.0.zip",
+      "name": "卡夏千",
+      "description": "鳴潮 ok-ww 自動戰鬥｜卡提希婭／夏空／千咲\n━━━━━━━━━━━━━━━━━━\n\n【適用場景】【矩陣】【深塔】【海墟上半】【海墟下半】\n以上場景可完整跑完，海墟上半首輪表現較差\n\n【適配說明】\n▸ 一號位：不限，程式按角色名切人，編隊順序不限\n▸ 共鳴鏈：以下為作者實測鏈數，更低未測試\n▸ 共鳴效率：以下為作者實測值，請依自身練度調整\n▸ 軸為 25 秒雙下落軸，每一棒的時序都是初估值，實測校準過但不同練度可能有落差\n\n【作者隊伍配置】\n▸ 卡提希婭（主C）\n　共鳴鏈：2\n　武器：專武 精1\n　共鳴效率：134.4%\n▸ 夏空\n　共鳴鏈：0\n　武器：專武 精1\n　共鳴效率：130.8%\n▸ 千咲\n　共鳴鏈：3\n　武器：專武 精1\n　共鳴效率：148.8%\n\n【基本設定】\n▸ 使用共鳴解放：開啟（必要）\n\n━━━━━━━━━━━━━━━━━━\n🔄 輪轉邏輯\n━━━━━━━━━━━━━━━━━━\n\n【啟動軸】卡提起手\n▸ 卡提：E → Q → 切夏空\n　接下方循環軸第一棒\n\n【循環軸】夏空起手（卡提收尾 E 變奏夏空接回這裡）\n▸ 夏空：A落 → A4 → 跳A → 切千咲\n▸ 千咲：空中E → A3 → 切夏空\n▸ 夏空：Q → A落 → A4 → 跳A → 切千咲\n▸ 千咲：A4 → A落 → 切夏空\n▸ 夏空：A落 → A4 → 跳重擊 → 切千咲\n▸ 千咲：Q → R → 切夏空\n▸ 夏空：R → 協奏滿變奏千咲\n▸ 千咲：強化E → 切卡提\n▸ 卡提：A2A3 → 切千咲\n▸ 千咲：A2（複查強化E）→ 切卡提\n▸ 卡提：A4 → 切千咲\n▸ 千咲：A3 電鋸終結 → 協奏滿變奏卡提\n▸ 卡提：跳A → E → R 變身 → E1＋E2 → 切千咲\n▸ 千咲：E → A3 → 切芙\n▸ 芙：A3A4 → 切千咲\n▸ 千咲：A4 → A落 → 切芙\n▸ 芙：A5 → R 切小卡 → 3A → 重擊 → 跳A → R 變芙 → 5A → R2 終結 → E → Q（能放才放）→ 協奏滿變奏夏空\n\n💡 變奏交棒共 3 次（夏空→千咲、千咲→卡提、芙→夏空），都要協奏滿才切，認頭像光圈＋讀數\n　讀數卡在 0.99 但光圈已滿，視為已滿\n💡 每次切人都會讀畫面確認上場的是誰，切失敗最多重切 3 次\n💡 夏空 R 後留場演奏，演奏中普攻不漲協奏，所以協奏在 R 之前就補滿\n💡 夏空每次上場回路應該 +1 格，沒長就補點 A\n💡 千咲強化E 只在看到粉圈時按，下一次上場會複查有沒有被吞\n💡 變奏卡提 E 與 R 之間不按 Q，聲骸放在啟動軸 E＋Q 與循環收尾\n💡 每個 E 讀冷卻確認放出，每個 R 確認演出開始並等演出結束\n\n━━━━━━━━━━━━━━━━━━\n🛡 保底（條件不符原軸時才觸發，不改順序）\n━━━━━━━━━━━━━━━━━━\n\n▸ 夏空回路沒長：補點 A 最多約 0.6 秒\n▸ 夏空跳重擊前回路少於 2 格：跳過重擊直接往下走\n▸ 夏空 R 前協奏沒滿：差一點原地普攻補（最多 3 下），差多跳A 下落補，上限 4 秒\n▸ 千咲 R 演完回路條太短：E 好了就補一下 E；E 冷卻中留給強化E 那棒處理\n▸ 變奏卡提時已經是芙：跳過變身\n▸ 變身 R 沒出演出：等 R 好了補按\n▸ 劍切後 R 沒切回小卡：決意滿直接 R2；沒滿補按 R 切回小卡，切不回去直接走芙段\n▸ 芙收尾時決意已滿：直接 R2；決意沒滿絕不按 R2\n▸ 變奏前協奏補不滿：最多等 6 秒（夏空演奏中最多 1 秒）就切\n\n━━━━━━━━━━━━━━━━━━\n🎯 鎖定與收手\n━━━━━━━━━━━━━━━━━━\n\n▸ 開場等怪\n　新的一場最多等 3 秒讀到怪，讀到後沒鎖定就按一次中鍵\n▸ 鎖定丟失自動重鎖\n　連續兩次檢查都沒鎖定才按中鍵，按一次等 0.8 秒確認，一次失鎖最多按 3 下\n　夏空演奏中畫面沒有鎖定標記，這段不檢查鎖定\n▸ 沒怪等下一隻\n　一般模式讀不到怪 1.5 秒就暫停，等下一隻最多 20 秒，出現後再等 1.5 秒接著打\n▸ 自動收手\n　有血條但 4 秒鎖不到、或隊伍 HUD 8 秒不見（過場／結算），就中斷交回框架，不空揮\n　收手時夏空還在演奏，會先切回卡提\n▸ 刷 4C\n　Boss 血條 1 秒讀不到就收手並通知框架\n　中斷後下次從中斷的那棒接著打；卡提變身後的段落中斷會退回變奏卡提那棒重打；R2 已放過的那圈跳過芙段\n　同一棒連續中斷 3 次改從循環軸開頭打\n▸ 新的一場判定\n　距上次動作超過 8 秒、手動關掉再開自動戰鬥、刷聲骸重開，都會從啟動軸重跑\n　任務暫停超過 10 秒，該棒作廢重來\n\n━━━━━━━━━━━━━━━━━━\n⚠ 使用注意\n━━━━━━━━━━━━━━━━━━\n▸ 作者實測一圈約 51.5 秒（含約 15 秒大招演出）\n▸ 已知問題：開場第一圈夏空回路常常不長（會補 A 或跳過重擊）；戰鬥結束時偶爾切千咲失敗，交由框架處理\n▸ 以上僅供參考，請自行測試你的角色能否穩定運行\n\n━━━━━━━━━━━━━━━━━━\n📝 版本更新\n━━━━━━━━━━━━━━━━━━\n\n【2.0.0】\n▸ 軸整條換成長風ei 25 秒雙下落軸（原為 4R8 下落軸）\n　啟動軸：卡提 E＋Q 起手\n　循環軸：卡提收尾 E 變奏夏空接回\n▸ 切人改按角色名辨識，編隊順序不限（原需 1 卡提／2 夏空／3 千咲）\n▸ 讀屏保底：劍位、形態、決意、千咲粉圈／回路條、夏空回路、R 演出補放\n▸ 新增保護機制：新的一場判定、開場等怪鎖定、鎖定丟失重鎖、沒怪等下一隻／收手、暫停偵測、4C 中斷續打\n▸ 變奏交棒改為協奏滿才切（光圈＋讀數），0.99 壓值也算滿\n▸ 夏空：R 前補協奏、回路沒長補 A、回路少於 2 格跳過重擊、演奏中不看鎖定、收手時演奏中先切走\n▸ 千咲：強化E 複查只認粉圈\n▸ 中鍵重鎖改為按一次等 0.8 秒確認，一次失鎖最多 3 下（避免來回開關鎖定）\n▸ 變奏卡提 E 與 R 之間不按 Q\n━━━━━━━━━━━━━━━━━━",
+      "author": "奉眠",
+      "version": "2.0.0",
+      "team": "Cartethyia, Chisa, Ciaccona",
+      "members": [
+        "Cartethyia",
+        "Chisa",
+        "Ciaccona"
+      ],
+      "size": 41766,
+      "sizeFormatted": "40.79 KB",
+      "timestamp": 1795886312,
+      "modifiedAt": "2026-11-28T17:18:32.000Z"
     }
   ]
 }

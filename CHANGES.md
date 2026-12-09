@@ -9,6 +9,10 @@
 
 ---
 
+## 2026-12-10
+
+- 工作区变更（**尚未发布版本/成品包**）：**合入官方 v3.8.22 / v3.8.23 / v3.8.24**，基线从 v3.8.21 升到 **v3.8.24**（ok-script 3.0.19 → 3.0.23、pyappify 1.0.21 → 1.0.28）。v3.8.24 的 4 项修复全部保留：GalGame 点「进入旅程」后确认离开活动首页、未离开最多重试 3 次；副本内刷芬莱克跳过大世界首领传送；培养目标跳过已满足/未显示的技能材料行与周本次数；YOLO 在 `onnxruntime` 缺失时自动回退 OpenVINO 并修正 DirectML 会话/float32 预处理。6 个重叠定制文件逐个融合：config 只取上游新增的 `mirrorchyan_rid` 与版本号（保留我们的 blur_area / 分辨率 / 不落盘截图 / 三合一菜单）；DeviceManager 保留全部投屏/远控字段，吸收上游的 `IS_WINDOWS` 守卫与子会话不覆盖自定义交互类；window.py 保留我们的 Win10 WGC 判定；globals 吸收 yolo fallback；keys/MainWindow 吸收 vk_codes 与 pyappify 禁用判断。上游删掉的 i18n 旧文件移到 `_working_removed_384/`。**工坊离线快照从 54 队 / 82 配置扩到 57 队 / 94 配置**：以 `gangtaiyouxi-alt` 的目录为超集，保留 `yamadafz` 已有 82 个 zip（4 个同名但脚本不同的包不覆盖），新增 12 个配置；所有索引 URL 重写到 `raw.githubusercontent.com`（工坊白名单，联网失败自动回退本地 zip），`WORKSHOP-NOTICES.md` 用上游最全署名（含 CC BY-NC-SA / AGPL 条款）。`tools/download_workshop_cache.py` 已固化为双源合并、可重复运行。定制层 748 项 + 框架 236 项测试通过。**手机投屏依旧未完成**：以上仅代码级改动，未做实机验证。
+
 ## 2026-12-07
 
 - v1.9.0：**合入官方 v3.8.20 + v3.8.21 基线**——ok-script 3.0.19（导出日志限最近 1 天 / 20 MB、日志输出移出调用线程）、重锁敌等锁定生效再用新帧判定（修「锁上-解除」振荡与月卡检查递归）、技能冷却 OCR 跨槽位错位修复、v3.8.20 子会话免密登录/Pynput 输入/任务说明弹窗改进。6 个重叠定制文件逐个融合，保留投屏 `y` 键锁敌、边等边普攻、云 6 秒无敌人窗口与低清阈值，只取上游 settle 等待与 CD OCR 修复；启动器与 config 版本均升到 v3.8.21。**低侵入减特征层**（参考 OKWW-GB 原理，默认关闭）：`src/stealth_lite.py` 做日志脱敏、关遥测、输入 1–16 ms 抖动、`QUERY_LIMITED_INFORMATION` 只读进程名工具；需在 `%APPDATA%/ok-ww-custom/stealth_lite.json` 写 `{"enable": true}` 才启用，默认 `only_pc_exe=true` **仅本地 PC 客户端 exe 生效**（云游戏/手机投屏/远控窗口一律跳过），不碰投屏窗口、不做内存/内核隐藏、**不承诺防封**。定制层 748 项 + 框架 236 项测试通过。**手机投屏依旧未完成**：以上仅代码级改动，未做实机验证。

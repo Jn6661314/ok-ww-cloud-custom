@@ -34,7 +34,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 > **不想折腾？** 从 [Releases](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/latest)
 > 或 [夸克网盘「okww定制版」](https://pan.quark.cn/s/af01698e3241)（公开链接、无需提取码，含全部历史版本）
 > 或 [百度网盘「okww定制版」](https://pan.baidu.com/s/1faot6HdV_PhcGAKEdNrohQ?pwd=9r4l)（提取码 `9r4l`，永久有效，含已上传版本）
-> 下载 `ok-ww-custom-vX.Y.Z-full.7z`（绿色包，含 Python 环境与官方 v3.8.19 全部文件），
+> 下载 `ok-ww-custom-vX.Y.Z-full.7z`（绿色包，含 Python 环境与官方当前基线全部文件），
 > 解压到任意文件夹后双击 `ok-ww.exe` 即可：不用装 Python、不用跑 `restore.py`、不用 AI、
 > 也不用安装或写注册表。包里是**自建的轻量启动器**（不碰 git），不会像官方启动器那样
 > 一启动就把定制补丁还原掉。
@@ -46,7 +46,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 | --- | --- | --- |
 | **ok-wuthering-waves（鸣潮官方自动化项目）** | <https://github.com/ok-oldking/ok-wuthering-waves> | 本仓库的所有游戏逻辑、图像识别与任务框架均来自该项目，版权归原作者所有 |
 | **ok-script** | <https://github.com/ok-oldking/ok-script> | 上游使用的自动化框架，`ok/device/capture_methods/browser.py` 的定制基于它 |
-| **队伍代码工坊离线快照** | <https://github.com/yamadafz/ok-ww-char-code> | 社区公开镜像，仅用于工坊数据离线回退 |
+| **队伍代码工坊离线快照** | <https://github.com/yamadafz/ok-ww-char-code> · <https://github.com/gangtaiyouxi-alt/ok-ww-char-code> | 社区公开快照，仅用于工坊数据离线回退；后者多出的 12 个配置已并入，`workshop_cache/WORKSHOP-NOTICES.md` 保留作者署名与许可条款 |
 
 - 本仓库遵循与上游一致的 **GNU Affero General Public License v3.0**，完整许可证见 [`LICENSE.txt`](LICENSE.txt)。
 - 本项目与 `ok-oldking` 官方无任何隶属关系，"角色代码/编队自定义轴/工坊"功能是从**上游自身历史版本**（删除提交 `d0a59291` 的父提交）恢复并适配新版 GUI，并非本仓库原创。
@@ -54,9 +54,9 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 
 ## 功能更新内容
 
-一句话概览：**在官方 v3.8.19 之上，补齐云鸣潮多账号与后台输入、MuMu/安卓模拟器操作、NectarLink 真机投屏（内置内核 + 键位映射/校准）、远控串流窗口，以及拉海洛方块无尽模式和工坊等历史功能**。
+一句话概览：**在官方 v3.8.24 之上，补齐云鸣潮多账号与后台输入、MuMu/安卓模拟器操作、NectarLink 真机投屏（内置内核 + 键位映射/校准）、远控串流窗口，以及拉海洛方块无尽模式和工坊等历史功能**。
 
-> 本仓库从 v1.6.0 起**以官方 v3.8.15 为基线**（v1.8.27 起 v3.8.18，现合入 **v3.8.19**）：官方已原生支持云鸣潮，并且日常任务只注册一次、
+> 本仓库从 v1.6.0 起**以官方 v3.8.15 为基线**（v1.8.27 起 v3.8.18，v1.9.0 起 v3.8.21，当前工作区已合入 **v3.8.24**，尚未发布）：官方已原生支持云鸣潮，并且日常任务只注册一次、
 > 按所选设备自动区分 PC / 云鸣潮操作。因此这里只保留官方尚未具备的那部分定制。
 
 - 云鸣潮启动支持；每个账号独立浏览器 Cookie profile，互不串号（目录整体换入换出，不改底层框架）
@@ -91,9 +91,9 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 
 详细的逐项更新说明见 [`CHANGES.md`](CHANGES.md)。
 
-## 与官方 v3.8.19 的差异
+## 与官方基线的差异
 
-| 能力 | 官方 v3.8.19 | 本仓库 |
+| 能力 | 官方 v3.8.24 | 本仓库 |
 | --- | --- | --- |
 | 云鸣潮设备入口 / 启动 / 掉线重连 | ✅ 原生 | 沿用官方 |
 | 日常任务注册次数 | ✅ 单个 `DailyTask`，按所选设备自动区分操作 | 沿用官方（已删除我们自建的「云每日」） |
@@ -167,7 +167,7 @@ MuMu / 安卓定制、无尽模式、详情页直接开始、玩法说明弹窗�
    - 设置里能看到「Enable Blur」（官方自带，默认开启），勾选后云游戏右下角 UID 被模糊/图案覆盖（可选 Blur / Inpaint）。
    - 「角色代码」页（含工坊）存在。
 
-> **基线版本**：本补丁以官方 **v3.8.19** 为基线。旧版本请先更新到 v3.8.19 再打补丁
+> **基线版本**：本补丁当前以官方 **v3.8.24** 为基线（v1.9.0 发布版为 v3.8.21）。旧版本请先更新到对应基线再打补丁
 > （或直接用 Release 里的成品包），否则会出现文件对不上。
 
 ## MuMu / 安卓模拟器
@@ -308,7 +308,7 @@ ok-ww 自带更新会还原 `working` 和 `repo` 中的文件。两种恢复方�
 1. **代码必须能正常启动** —— 这是最强的保护（v1.8.4 修的就是启动崩溃）；
 2. 正常启动时靠「提交 + 钉 tag」防止被校验还原。
 
-想临时回官方基线：`git -C "$env:LOCALAPPDATA/ok-ww/data/apps/ok-ww/repo" checkout official-v3.8.19`。
+想临时回官方基线：`git -C "$env:LOCALAPPDATA/ok-ww/data/apps/ok-ww/repo" checkout official-v3.8.24`。
 
 > 仍会覆盖的情况：官方发新版本后在更新卡片点「安装」；或启动崩溃触发自动修复。
 > 真发生了就重跑 `python restore.py`，它会重新提交并重新钉 tag，账号与任务配置不动。
@@ -351,7 +351,7 @@ tools/                      安装、patch、工坊缓存下载与 Release 发�
 releases/                   各版本的完整改动明细（中英双语，发布脚本的正文来源）
 tests/                      新增/修改的单元测试（236 项）
 docs/                       多账号配置说明、备份恢复说明
-workshop_cache/             工坊离线索引（teams.json + teams/*.json）
+workshop_cache/             工坊离线快照（57 队 / 94 配置：teams.json + teams/*.json + codes/*.zip + WORKSHOP-NOTICES.md）
 restore.py / 一键恢复.bat   官方更新覆盖后的一键恢复
 LICENSE.txt                 AGPL-3.0 许可证原文
 ```

@@ -11,7 +11,7 @@ from src.phone_mirror_config import (MODE_DESKTOP, MODE_ENGINE,
 from src.task.process_feature import process_feature
 from src.task.task_icons import task_icon
 
-version = "v3.8.21"
+version = "v3.8.24"
 
 logger = Logger.get_logger(__name__)
 
@@ -611,6 +611,7 @@ config = {
     # 定制：截图一律不落盘（实时预览与画框不受影响）。改回 False 可恢复官方行为。
     'disable_screenshot_saving': True,
     'gui_title': 'OK-WW',  # Optional
+    'mirrorchyan_rid': 'okww',  # MirrorChyan 资源 id(完整包的 About 页 CDK 更新用)
     'game_name': 'Wuthering Waves',
     # 'coco_feature_folder': get_path(__file__, 'assets/coco_feature'),  # required if using feature detection
     'log_file': 'logs/ok-ww.log',  # Optional, auto rotating every day

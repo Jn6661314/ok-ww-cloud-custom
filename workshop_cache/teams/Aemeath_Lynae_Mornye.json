@@ -6,13 +6,14 @@
     "Lynae",
     "Mornye"
   ],
-  "totalCodes": 4,
+  "totalCodes": 6,
   "jsonUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/teams/Aemeath_Lynae_Mornye.json",
   "codes": [
     {
       "filename": "Aemeath_Lynae_Mornye_来地球这么久，想过家吗？_1.0.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%9D%A5%E5%9C%B0%E7%90%83%E8%BF%99%E4%B9%88%E4%B9%85%EF%BC%8C%E6%83%B3%E8%BF%87%E5%AE%B6%E5%90%97%EF%BC%9F_1.0.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%9D%A5%E5%9C%B0%E7%90%83%E8%BF%99%E4%B9%88%E4%B9%85%EF%BC%8C%E6%83%B3%E8%BF%87%E5%AE%B6%E5%90%97%EF%BC%9F_1.0.0.zip",
+      "sha256": "114579a947be35ca94a36f269cef335615db25431d0e7219004380b164d9f8d0",
       "name": "Aemeath_Lynae_Mornye",
       "description": "爱琳莫基础4R2进阶轴\n该轴较为稳定，复现难度低\n作者为3群群友，目前已不活跃，预计不会有更新",
       "author": "来地球这么久，想过家吗？",
@@ -32,6 +33,7 @@
       "filename": "Aemeath_Lynae_Mornye_楽山_1.1.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_1.1.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_1.1.0.zip",
+      "sha256": "f99af61b4001222ecfe96705db4ca90094a570dac3d4fb415aed1a88b6171226",
       "name": "Aemeath_Lynae_Mornye",
       "description": "爱琳莫5R2椰果轴 （0链爱适用）\n样本：61爱00琳10莫（5阶异响）\n共效：爱弥斯128 琳奈142 莫宁290\n位置：一号位莫宁 二号位琳奈 三号位爱弥斯\n\n此轴已经实机跑通，可以复现，但是实战中BOSS不同，转火次数不同，复现成功率较低，切本轴没有保底机制，如果被肘次数过多，可能会导致彻底失败，使用时请注意\n\n【优化】10/12\n1. 中途重来更方便：被打断、击飞或者转火把轴打乱了，不用重进副本，关一次自动战斗再打开，就会从启动轴第一步重新打。开关时如果琳奈在场，会直接切给莫宁起手，不会先把琳奈的 E 和 R 用掉。\n2. 循环轴琳奈重击接大招更稳：琳奈蓄力重击有两段伤害。旧版看到第一段后固定等 0.45 秒再开 R，两段挨得近的时候，R 会拖到空翻收招之后才出。现在等第二段伤害一打出来就马上开 R，大约快 0.2~0.5 秒，也不会把第二段打断。",
       "author": "楽山",
@@ -51,6 +53,7 @@
       "filename": "Aemeath_Lynae_Mornye_楽山_2.0.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_2.0.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_2.0.0.zip",
+      "sha256": "d7e7f62b0163b51f40805ab42ab5b59ffb130c21b90b3815583f12826b2f31fb",
       "name": "Aemeath_Lynae_Mornye",
       "description": "爱琳莫5R2（1链及以上爱弥斯限定）\n样本：61爱 00琳 11莫\n共效：爱弥斯128 琳奈142 莫宁290（共效仅为参考）\n位置：一号位莫宁 二号位琳奈 三号位 爱弥斯\n实机已通过，复现难度高，转火次数多复现难度继续加大，最好分辨率在2K/1K下，保证游戏ping值稳定且不卡，游戏内插帧开关关闭可以稳定120帧及以上（可以开启N卡插帧），优化了重启流程，现在流程错误可以马上关闭自动战斗开关再开启，重置启动流程。建议宝箱开，或者大体型boss开，避免琳奈协奏能量吃不满。",
       "author": "楽山",
@@ -67,9 +70,30 @@
       "modifiedAt": "2026-10-11T23:51:34.000Z"
     },
     {
+      "filename": "Aemeath_Lynae_Mornye_楽山_3.2.0.zip",
+      "downloadUrl": "https://raw.githubusercontent.com/gangtaiyouxi-alt/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_3.2.0.zip",
+      "rawUrl": "https://raw.githubusercontent.com/gangtaiyouxi-alt/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_3.2.0.zip",
+      "sha256": "7e7a710169676cec23f0b98dba121a81e4113aed08e87a993ad1b0dfaac6f6de",
+      "name": "Aemeath_Lynae_Mornye",
+      "description": "爱琳莫进阶轮椅轴优化版\n样本：61爱00琳11莫\n共效：爱弥斯125 琳奈140 莫宁260\n位置：一号位爱弥斯/莫宁 二号位琳奈 三号位莫宁/爱弥斯\n定位：【矩阵/深塔/莫宁起手时可以打海墟上半】\n实机已跑通，在原有作者的基础上进行了识别和操作上的优化，复现难度低，矩阵深塔最好小爱起手，海墟上半莫宁起手应该也是可以打的。实测一圈约48~52秒。\nv3.1.0：修复了莫宁可能R的CD未好，导致流程错误的问题\nv3.2.0：莫宁R没好不再原地等，直接空中A，途中R好了再插进去放\n提醒：画面16:9、默认键位、HUD不缩放",
+      "author": "楽山",
+      "version": "3.2.0",
+      "team": "Aemeath, Lynae, Mornye",
+      "members": [
+        "Aemeath",
+        "Lynae",
+        "Mornye"
+      ],
+      "size": 11366,
+      "sizeFormatted": "11.1 KB",
+      "timestamp": 1795765942,
+      "modifiedAt": "2026-11-27T07:52:22.000Z"
+    },
+    {
       "filename": "Aemeath_Lynae_Mornye_楽山_3.1.0.zip",
       "downloadUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_3.1.0.zip",
       "rawUrl": "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/Aemeath_Lynae_Mornye_%E6%A5%BD%E5%B1%B1_3.1.0.zip",
+      "sha256": "02ce24165db35b138e5deac0590f8c7dcdf70a54a0ee646f0018a838414bb318",
       "name": "Aemeath_Lynae_Mornye",
       "description": "爱琳莫进阶轮椅轴优化版\n样本：61爱00琳11莫\n共效：爱弥斯125 琳奈140 莫宁260\n位置：一号位爱弥斯/莫宁 二号位琳奈 三号位莫宁/爱弥斯\n定位：【矩阵/深塔/莫宁起手时可以打海墟上半】\n实机已跑通，在原有作者的基础上进行了识别和操作上的优化，复现难度低，矩阵深塔最好小爱起手，海墟上半莫宁起手应该也是可以打的。\n修复了莫宁可能R的CD未好，导致流程错误的问题",
       "author": "楽山",
@@ -84,6 +108,25 @@
       "sizeFormatted": "10.69 KB",
       "timestamp": 1793211040,
       "modifiedAt": "2026-10-28T18:10:40.000Z"
+    },
+    {
+      "filename": "愛琳莫_奉眠_1.0.0.zip",
+      "downloadUrl": "https://raw.githubusercontent.com/gangtaiyouxi-alt/ok-ww-char-code/main/codes/%E6%84%9B%E7%90%B3%E8%8E%AB_%E5%A5%89%E7%9C%A0_1.0.0.zip",
+      "rawUrl": "https://raw.githubusercontent.com/gangtaiyouxi-alt/ok-ww-char-code/main/codes/%E6%84%9B%E7%90%B3%E8%8E%AB_%E5%A5%89%E7%9C%A0_1.0.0.zip",
+      "name": "愛琳莫",
+      "description": "鳴潮 ok-ww 自動戰鬥｜愛彌斯／琳奈／莫寧\n━━━━━━━━━━━━━━━━━━\n\n【適用場景】【矩陣】【深塔】【海墟上半】【海墟下半】\n以上場景可完整跑完，海墟上半首輪表現較差\n\n【適配說明】\n▸ 一號位：不限，程式按角色名切人，編隊順序不限\n▸ 三人都要在隊，少任何一人就交回框架原生邏輯\n▸ 共鳴鏈：以下為作者實測鏈數，更低未測試\n▸ 共鳴效率：以下為作者實測值，請依自身練度調整\n\n【作者隊伍配置】\n▸ 愛彌斯（主C）\n　共鳴鏈：3\n　武器：專武 精1\n　共鳴效率：130%\n▸ 琳奈\n　共鳴鏈：0\n　武器：專武 精1\n　共鳴效率：125.2%\n▸ 莫寧\n　共鳴鏈：1\n　武器：專武 精1\n　共鳴效率：247.4%\n\n【基本設定】\n▸ 使用共鳴解放：開啟（必要，愛彌斯一段／二段大招都要放）\n\n━━━━━━━━━━━━━━━━━━\n🔄 輪轉邏輯\n━━━━━━━━━━━━━━━━━━\n\n【啟動軸】莫寧起手\n▸ 莫寧：地面普攻×3 → 重擊升空 → 空中普攻×3 → E → 空中重擊 → R → 聲骸 → 協奏滿變奏琳奈\n▸ 琳奈：R → E → 三級蓄力（途中放聲骸）→ 重擊出手 → 跳躍×3 → 普攻下砸 → 協奏滿變奏愛彌斯\n▸ 愛彌斯：爆發（一段大招後多一下機兵強化重擊）→ 協奏滿變奏莫寧\n　接下方循環軸第一棒\n\n【循環軸】莫寧起手（愛彌斯爆發收尾變奏莫寧接回這裡）\n▸ 莫寧：（變奏入場在空中）空中普攻×3 → E → 空中重擊 → R → 聲骸 → 協奏滿變奏琳奈\n▸ 琳奈：E → 切愛彌斯（不變奏）\n▸ 愛彌斯：人形普攻1—4 → 切琳奈\n▸ 琳奈：R → 三級蓄力（途中放聲骸）→ 重擊出手 → 跳躍×3 → 普攻下砸 → 協奏滿變奏愛彌斯\n▸ 愛彌斯：爆發 → 協奏滿變奏莫寧\n\n【愛彌斯爆發】\n人形普攻2—4 → 處決 → 聲骸 → 一段大招 →（啟動軸才有：機兵強化重擊）→ 機兵強化技能\n→ 人形普攻2—4 → 人形強化技能 → 機兵強化重擊 → 二段大招 → 技能變身機兵\n→ 機兵普攻2—3 → 技能：啟明之音\n\n💡 二段大招要共鳴率 4 格＋同步率滿 200 才解鎖\n　一段大招 +1（變奏入場 15 秒內放再 +1）、機兵強化技能 +1、人形強化技能 +1\n　變奏沒吃到會少 1 格，二段大招放不出\n💡 變奏交棒都要協奏滿才切：頭像光圈連 2 幀且讀數 ≥ 90%，或讀數連 2 次滿\n💡 每次切人都會讀畫面確認上場的是誰，沒切上去等 HUD 回來重切，最多 2 次\n💡 處決留給愛彌斯爆發開頭，琳奈、莫寧不處決（切人時框架自動連按 F 已關閉）\n💡 琳奈回路條滿才開始蓄力，按住到重擊出手才放開，蓄力途中按聲骸\n💡 琳奈重擊出手後要先進加速狀態才跳，跳到回路條用完再下砸\n💡 莫寧空中重擊按住到協奏跳起（打中）就放開，立刻接 R 取消後搖\n💡 人形強化技能只在強化圖示亮時按，不會放成普通技能\n💡 二段大招先確認圖示真的亮才按，避免把剛轉好的一段大招放掉\n💡 二段大招演出中就連按技能，演出一結束直接變身機兵\n\n━━━━━━━━━━━━━━━━━━\n🛡 保底（條件不符原軸時才觸發，不改順序）\n━━━━━━━━━━━━━━━━━━\n\n▸ 莫寧重擊升空沒飛起來：重擊已出就不點、多等 1.5 秒；重擊沒出就 A 到回路條滿再試一次\n▸ 莫寧循環變奏入場不在空中：改走地面普攻×3 → 重擊升空\n▸ 莫寧空中重擊沒打中：照樣接 R，缺的協奏在交棒前補\n▸ 琳奈 R 在入場動畫中沒放出：重試 2 次；還是沒放出就在跳躍下砸後補放\n▸ 琳奈回路條沒滿：補放 E 再等一次，再沒滿就照常蓄力\n▸ 琳奈沒進加速狀態：不跳，直接往下走\n▸ 琳奈循環變奏入場的 E：連按到進冷卻才切（最多 1.8 秒）\n▸ 琳奈下砸後協奏沒滿：1.5 秒後放 E 補；讀數已到 85% 再多等 2 秒\n▸ 愛彌斯一段大招冷卻沒好：邊 A 邊等，最多 3 秒\n▸ 愛彌斯開頭沒處決到：人形強化技能前再試一次\n▸ 愛彌斯機兵強化技能圖示滅了但沒演出：重放一次\n▸ 愛彌斯人形強化技能圖示沒亮：邊 A 邊等最多 7 秒，沒亮就不按\n▸ 愛彌斯強化重擊 3.6 秒內沒亮：放開，不白按\n▸ 二段大招沒解鎖：最多補 2 輪（A → 強化技能 → 強化重擊）；補的重擊沒出就不按大招\n▸ 二段大招沒放出：照樣變身機兵 → 機兵普攻 → 啟明之音\n▸ 交棒前協奏沒滿：不切人，持續補（技能好了放技能，否則普攻），最多 15 秒，還沒滿照樣交棒\n\n━━━━━━━━━━━━━━━━━━\n🎯 鎖定與收手\n━━━━━━━━━━━━━━━━━━\n\n▸ 開場等怪\n　新的一場最多等 3 秒讀到怪才開打（出場演出中打不到，協奏不會漲），讀不到這次先不動\n▸ 鎖定丟失自動重鎖\n　有血條但沒鎖定就按一次中鍵，等 0.3 秒讀畫面確認，還沒鎖到才再按\n　按住攻擊（蓄力／重擊）期間不按中鍵\n▸ 沒怪等下一隻\n　一般模式讀不到怪 1.5 秒、或隊伍 HUD 8 秒不見，就暫停這一棒，等下一隻最多 20 秒\n　出現後再等 1.5 秒，中鍵鎖定新目標（最多 3 下）接著打；20 秒都沒出現才收手\n▸ 自動收手\n　有血條但 4 秒鎖不到，就中斷交回框架，不空揮\n　一般模式收手後，下次從啟動軸莫寧起手\n▸ 刷 4C\n　Boss 血條 1 秒讀不到、或隊伍 HUD 8 秒不見，就收手並通知框架\n　中斷後下次從中斷的那棒接著打；愛彌斯爆發中斷時已做的不重做：\n　二段大招已解鎖直接放，一段大招已放過從機兵強化技能接\n　同一棒連續中斷 3 次改從循環軸開頭打\n▸ 新的一場判定\n　距上次動作超過 8 秒、手動關掉再開自動戰鬥、刷聲骸重開，都會從啟動軸重跑\n　任務暫停超過 10 秒，該棒作廢重來\n\n━━━━━━━━━━━━━━━━━━\n⚠ 使用注意\n━━━━━━━━━━━━━━━━━━\n▸ 琳奈不自動處決，Boss 飛起來時可以手動按 F 處決打斷，讓琳奈攢能量\n▸ 以上僅供參考，請自行測試你的角色能否穩定運行\n\n━━━━━━━━━━━━━━━━━━\n📝 版本更新\n━━━━━━━━━━━━━━━━━━\n\n【1.0.0】\n▸ 首次發布\n━━━━━━━━━━━━━━━━━━",
+      "author": "奉眠",
+      "version": "1.0.0",
+      "team": "Aemeath, Lynae, Mornye",
+      "members": [
+        "Aemeath",
+        "Lynae",
+        "Mornye"
+      ],
+      "size": 51663,
+      "sizeFormatted": "50.45 KB",
+      "timestamp": 1795886312,
+      "modifiedAt": "2026-11-28T17:18:32.000Z"
     }
   ]
 }
