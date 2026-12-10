@@ -6,6 +6,7 @@ configs/workshop_cache；这里测的是部署后的真实状态，不读开发�
 import json
 import os
 import unittest
+import zipfile
 from pathlib import Path
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -59,14 +60,27 @@ class EndgameCocoWorkshopTest(unittest.TestCase):
         self.assertEqual(len(filenames), len(set(filenames)))
         self.assertEqual(len(merged), len(bundled))
 
-    def test_runtime_blockers_marked(self):
-        blocked = [code for code in self.index if code['runtime_missing']]
-        self.assertEqual(len(blocked), 21)
-        self.assertTrue(all(code['runtime_missing'] == ['src.combat.MacroKit'] for code in blocked))
-        entries = axis_catalog.workshop_entries(self.index)
-        marked = [entry for entry in entries if entry.runtime_missing]
-        self.assertEqual(len(marked), 21)
-        self.assertTrue(all(entry.runtime_missing == ('src.combat.MacroKit',) for entry in marked))
+    def test_macrokit_axes_importable(self):
+        from src.combat.AxisWatch import f_settings, start_enable_watch, start_f_watch
+        from src.combat.MacroKit import MacroBroken, MacroKit, send_input_left
+        self.assertTrue(callable(send_input_left))
+        self.assertTrue(issubclass(MacroBroken, Exception))
+        self.assertTrue(callable(f_settings) and callable(start_enable_watch) and callable(start_f_watch))
+
+        imported = 0
+        for code in self.index:
+            archive = self.root / 'coco_codes' / code['filename']
+            with zipfile.ZipFile(archive) as zf:
+                scripts = [(name, zf.read(name).decode('utf-8'))
+                           for name in zf.namelist() if name.endswith('.py')]
+            if not any('from src.combat.MacroKit import' in src for _, src in scripts):
+                continue
+            for name, src in scripts:
+                namespace = {'__name__': '_coco_probe_' + name[:-3]}
+                exec(compile(src, name, 'exec'), namespace)
+            imported += 1
+        self.assertEqual(imported, 21)
+        self.assertTrue(all(not code['runtime_missing'] for code in self.index))
 
     def test_entries_are_workshop_candidates(self):
         entries = axis_catalog.workshop_entries(axis_catalog.bundled_coco_codes())

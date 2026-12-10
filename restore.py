@@ -206,6 +206,9 @@ RELATIVE_FILES = [
     'src/task/BaseWWTask.py',
     'src/task/BaseCombatTask.py',
     'src/combat/CombatCheck.py',
+    # coco 工坊 31 队离线种子：21 队持宏轴硬依赖的基类与监视线程（AGPL-3.0，仅新增文件）
+    'src/combat/MacroKit.py',
+    'src/combat/AxisWatch.py',
     # 投屏低清的协奏环/回路/技能图标自适应 + 大招送达判定 (框架 BaseChar 覆盖)
     'src/char/BaseChar.py',
     'src/char/base_char_color_helper.py',
