@@ -49,6 +49,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 | **ok-script** | <https://github.com/ok-oldking/ok-script> | 上游使用的自动化框架，`ok/device/capture_methods/browser.py` 的定制基于它 |
 | **队伍代码工坊离线快照** | <https://github.com/yamadafz/ok-ww-char-code> · <https://github.com/gangtaiyouxi-alt/ok-ww-char-code> | 社区公开快照，仅用于工坊数据离线回退；后者多出的 12 个配置已并入，`workshop_cache/WORKSHOP-NOTICES.md` 保留作者署名与许可条款 |
 | **coco-ww v2.0.0** | <https://github.com/wk321425/coco-ww> | 自动打本（逆境深塔/终焉矩阵/冥歌海墟）的配队规划层来源，AGPL-3.0（基于 ok-ww v3.8.0）；第一阶段只移植规划与手动配队、不含打本任务，移植文件头已按 AGPL §5(a) 标注来源与修改日期 |
+| **coco 队伍代码工坊快照** | <https://github.com/wk321425/coco-ww-char-code> | 从 coco v2.0.0 的 `configs/custom_teams/` 转出 31 支队伍的独立离线种子（`workshop_cache/coco_codes/` + `coco_index.json`），作者署名保留在各 `team.json`，原始清单缺作者/版本的 5 队填 `unknown`。其中 21 队轴脚本硬依赖本定制版没有的 `src.combat.MacroKit`，**只用于配队规划参考、不可导入执行**，界面已标注；AGPL-3.0 |
 
 - 本仓库遵循与上游一致的 **GNU Affero General Public License v3.0**，完整许可证见 [`LICENSE.txt`](LICENSE.txt)。
 - 本项目与 `ok-oldking` 官方无任何隶属关系，"角色代码/编队自定义轴/工坊"功能是从**上游自身历史版本**（删除提交 `d0a59291` 的父提交）恢复并适配新版 GUI，并非本仓库原创。

@@ -1,0 +1,540 @@
+[
+  {
+    "filename": "Aemeath_Chisa_Denia_1.0.1.zip",
+    "name": "Aemeath_Chisa_Denia",
+    "description": "爱达千三光翼5R2椰果轴\n样本：61爱 01达 01千\n爱125 千139 达135（仅为参考）\n位置：一号位千 二号位达 三号位爱\n实机已跑通（启动+循环，由于转火未能实现最后一个R2），复现难度极高，需要宝箱怪启动，网络无波动，在关闭游戏内插帧的情况下，需要稳定60帧及以上\nTips：如果发现启动轴最后爱弥斯变奏入场强化E没有亮起就重开\n如果发现启动轴爱弥斯仅在达尼娅R2后变奏一次，但强化E亮起 需要重开\n如果发现启动轴最后爱弥斯两次变奏入场成功，且强化E亮起，但是在R1释放前灭了，也视为失败，需要重开\n成功启动的标志为启动轴爱弥斯两次变奏入场且R1后能够接上强化E 此为完美复现\n如果失败，可以开关一下自动战斗的开关，可以更快的进行下次尝试",
+    "author": "楽山",
+    "version": "1.0.1",
+    "team": "Aemeath, Chisa, Denia",
+    "members": [
+      "Aemeath",
+      "Chisa",
+      "Denia"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Aemeath_Linnai_Mornye_2.0.0.zip",
+    "name": "Aemeath_Lynae_Mornye",
+    "description": "爱琳莫5R2（1链及以上爱弥斯限定）\n样本：61爱 00琳 11莫\n共效：爱弥斯128 琳奈142 莫宁290（共效仅为参考）\n位置：一号位莫宁 二号位琳奈 三号位 爱弥斯\n实机已通过，复现难度高，转火次数多复现难度继续加大，最好分辨率在2K/1K下，保证游戏ping值稳定且不卡，游戏内插帧开关关闭可以稳定120帧及以上（可以开启N卡插帧），优化了重启流程，现在流程错误可以马上关闭自动战斗开关再开启，重置启动流程。建议宝箱开，或者大体型boss开，避免琳奈协奏能量吃不满。",
+    "author": "楽山",
+    "version": "2.0.0",
+    "team": "Aemeath, Lynae, Mornye",
+    "members": [
+      "Aemeath",
+      "Lynae",
+      "Mornye"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Augusta_Iuno_ShoreKeeper_2.1.1.zip",
+    "name": "Augusta_Iuno_Shorekeeper",
+    "description": "日月守 25s 2旋2升 轮切轴（按猫眼石「日月守25s标准轴翻新」）\n编队位置随意，代码按角色切人；从奥古斯塔开打（启动轴第一下是日的 R）\n配置参考：尤诺首位声骸海之女；共效 日125 月128 守275\n要求：16:9 画面、默认键位；2560x1440 和 1920x1080 都能跑\n启动轴：日 R → 守 3A到圈圈(1.38s)·E → 月 → 日 → 守 A2A3(A3 起手再重击) → 月 → 守 A1A2A3 到圈圈·重击·Q·R(演出里一直点A)·A出手就切 → 变奏月\n循环：守 3A·E·A一下·重击·Q·R(演出里一直点A)·A出手就切 → 月 Q·R·跳闪换弓·弓A×3·E·闪·A·E·重击 → 日 撤Z切(鸣铁出伤就松, 后撤扣条那 0.55s 不读)·z升拳(旋切里预输入按住, 前台走 SendInput; 满了松手就接 E)·E2E3E4E1·后撤旋切·鸣铁·R1·R2·烈阳×9·点到不朽者之肃出手·鸣铁打满·(按住期间见过处决提示就点F处决)·升拳同时切守(鸣铁只按一次, 没打满就直接切)\n充能保底：尤诺 R 不亮先补告终 E，还不亮就跳上去换弓边打边等（弓形态不按 E），R 亮了在空中放，演完还是弓就不再跳、不再打弓A，直接 E，E2 之后按住攻击键让她自己普攻到出强化重击；日 R1 时能量不够（R 框不亮，或带 2 层威慑时外圈是橙色）先普攻攒到能放誓锋不殒，之后每圈升拳后处决、补 Q 再变奏守\n开关一次自动战斗 = 从启动轴重跑",
+    "author": "楽山",
+    "version": "2.1.1",
+    "team": "Augusta, Iuno, Shorekeeper",
+    "members": [
+      "Augusta",
+      "Iuno",
+      "Shorekeeper"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Brant_Changli_Lupa_1.0.0.zip",
+    "name": "Brant, Changli, Lupa",
+    "description": "三火·长露船 双船锚轴（视频：暗羽kkk「较简单的长露船双船锚轴」）\n持宏：长离，启动轴跑完直接接循环轴，一圈约 29 秒\n处决：宏不自动按F。船长第一个强化E砸地后手动按F，R会自动跟上（强化E到R留了2.4秒）\n实机已跑通；时间是按作者自己的配置调的，共效/命座不同时可能要微调 Changli.py 里 L_ 开头的常量",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Brant, Changli, Lupa",
+    "members": [
+      "Brant",
+      "Changli",
+      "Lupa"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Camellya_Sanhua_Verina_1.0.0.zip",
+    "name": "Camellya_Sanhua_Verina",
+    "description": "01椿、6散华+1千古、1维里奈+1奇幻变奏\n在【实时触发】→【自动战斗】处不要开奶妈首发。\n循环轴：\n椿首发贪个e，然后散华erz，维里奈eqra打满协奏椿变奏入场。\n椿协奏打到一半换散华q，椿再变奏入场一日花+r，再打满输出。\n最后敬佩作者开发的工具和牛逼的代码，我都不知道我改的会不会反而负优化。",
+    "author": "cm&01椿、6散华+1千古、1维里奈+1奇幻变奏",
+    "version": "1.0.0",
+    "team": "Camellya, Sanhua, Verina",
+    "members": [
+      "Camellya",
+      "Sanhua",
+      "Verina"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Cantarella_Douling_Phrolova_1.1.0.zip",
+    "name": "Buling_Cantarella_Phrolova",
+    "description": "弗坎卜轴（弗洛洛/坎特蕾拉/卜灵）\n持宏：弗洛洛（由弗坎莫派生，弗/坎两段同弗坎莫定稿）\n启动轴：弗洛洛 → 卜灵 → 坎特蕾拉\n循环轴：弗洛洛 → 坎特蕾拉（变奏入场吃延奏后马上切）→ 卜灵 → 坎特蕾拉，坎特蕾拉一圈吃两次延奏\n卜灵：照搬露丽卜启动轴，跳A → 落地A → E → A4 → 两段强化重击(蓝黄) → Q → R → 打满协奏\n处决：只在坎特蕾拉大招后由宏按\n注意：弗/坎的强化技能和卜灵重击外圈都是颜色检测，基于作者环境截图标定，别人的显示环境可能识别不够稳定\n\nv1.1.0 优化：\n· 弗洛洛、坎特蕾拉同步弗坎莫 v1.1.1 的全部优化\n· 坎特蕾拉放完 Q 协奏没满，先补满再变奏弗洛洛\n· 启动轴弗洛洛开重击改为白+黄都亮，不再被亮地面误判\n· 卜灵两段重击改为读卦象栏：卦象被吃掉就松手，缺阴/阳自动补卦象；读不到时退回外圈颜色判断\n· 卜灵 A4 的震一出现就停 A；补协奏差一点时只点 A，不再多按重击\n· 开关一次自动战斗即从启动轴重新开始\n· 16:9，2K / 1080p 已验，默认键位",
+    "author": "楽山",
+    "version": "1.1.0",
+    "team": "Buling, Cantarella, Phrolova",
+    "members": [
+      "Buling",
+      "Cantarella",
+      "Phrolova"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Cantarella_Mornye_Phrolova_1.1.1.zip",
+    "name": "Cantarella_Mornye_Phrolova",
+    "description": "弗坎莫轮椅轴\n样本：21弗01坎10莫（精5异响）\n共效：弗100坎150莫260（仅供参考）\n位置：一号位莫宁 二号位坎 三号位弗洛洛\n实机已跑通 复现难度中 主要问题在于可能打不出最后一个一日谱 只能4谱 对于面对一些粪怪 可以在操控弗洛洛或者坎的时候 手动闪避一下 不影响流程 但是一旦手动闪避接入 一般情况下是打不出5谱的 \n注意：由于本次对于弗和坎的强化技能一些图像颜色检测是基于本人环境截图 有可能会在一些人的显示环境里识别不够稳定\n\nv1.1.1 优化：\n· 弗洛洛攒音符按「4A8赫」重做：第一轮 A3→闪避→强化A→普通E→强化A，之后每轮 A3→闪避→强化A\n· Q 改为强化A 出手后再按，不再吞掉强化A\n· 音符满、鼠标指示一亮立刻重击（强化重击有 25 秒冷却，音符先满时多打一会儿属正常）\n· 循环轴第一轮按音符形状判断 A3 是否打中，不受红色特效干扰\n· 坎特蕾拉强化E 改按环的真实颜色识别，漏按时放 Q 前补按（修复 v1.1.0 强化E 按不出）\n· 开关一次自动战斗即从启动轴重新开始\n· 16:9，2K / 1080p 已验，默认键位",
+    "author": "楽山",
+    "version": "1.1.1",
+    "team": "Cantarella, Mornye, Phrolova",
+    "members": [
+      "Cantarella",
+      "Mornye",
+      "Phrolova"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Carlotta_Douling_Zhezhi_1.0.zip",
+    "name": "Buling, Carlotta, Zhezhi",
+    "description": "柯折卜 —— 视频轴的「启动轴 + 循环轴」: 折枝(E+处决) → 卜灵(4a,E,a,长按重击x2,声骸,大招) → 折枝(E,预输入重击,重击,大招,3e,声骸) → 珂莱塔(双e,2a,强化重击,大招+4下死兆,双e,声骸) → 回折枝。卜灵靠艮震/震震两段重击凑阴阳相生, 大招给 24 秒开阵, 后面两次变奏把 +10%+15% 喂给珂莱塔。",
+    "author": "unknown",
+    "version": "1.0",
+    "team": "Buling, Carlotta, Zhezhi",
+    "members": [
+      "Buling",
+      "Carlotta",
+      "Zhezhi"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Cartethyia_Ciaccona_Rover_1.0.zip",
+    "name": "Cartethyia, Ciaccona, Rover",
+    "description": "卡夏风 —— 视频轴(双下落 4R): 卡提 4 次 R、2 次下落攻击, 风主/夏空各一发大招",
+    "author": "unknown",
+    "version": "1.0",
+    "team": "Cartethyia, Ciaccona, Rover",
+    "members": [
+      "Cartethyia",
+      "Ciaccona",
+      "Rover"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Cartethyia_Ciaccona_Youhu_1.0.0.zip",
+    "name": "Cartethyia, Ciaccona, Youhu",
+    "description": "卡夏釉二人转轴（卡提希娅/夏空，釉瑚只凑人数、从不上场），持宏：卡提希娅。照作者实机手打的跑轴记录做的，一圈约 40 秒、夏空上场两次，实机已跑通。\n配置：编队必须带满三个人（两人队不加载自定义代码），第三个放釉瑚。切人按角色不按编队，编队顺序随意；16:9，2K / 1080p 已验，默认键位（右键闪避、F 处决、中键锁定）。\n启动轴：小卡 E -> R1 变身（能量不够先打一套攒能量）-> 芙 演出里连按 E，E2 下劈时切 -> 夏空 空中进场下落-E-Q-R -> 芙 A-R 化身小卡 -> 小卡 A4 接重击-E 下落-R 化身芙 -> 芙 A 到决意满-R2\n循环轴：小卡(只有第一圈按 E) -> 夏空(变奏) A 到回路满-E-四拍重奏，协奏满再切 -> 小卡(变奏) Q-A 到 A4-E 下落-A4 接重击-R1 变身 -> 芙 E1-E2 下劈时切 -> 夏空 下落-E-(回路满先四拍重奏)-Q-R -> 芙 A-R 化身小卡 -> 小卡 A4 接重击-E 下落-R 化身芙（剑还在场上就直接 E 下落）-> 芙 A 到决意满-R2\n下落次数：启动轴 1 / 第一圈 3 / 之后每圈 2。\n保底：\n· 按 F 开打后启动轴自己补到离 F 0.43 秒再起手（F 开始战斗插件的「F 之后等待」设多少都一样）\n· 切夏空前没锁怪就点中键锁上（已经锁着不点）\n· 小卡 E 在冷却：边 A 边等神权剑亮了再跳下落；E 差一点就好的边 A 边等\n· 处决不打断连段：看到提示先记着，下落落地后或重击前再按\n· 变身/化身没翻过来、R 被吞就补按（先读形态再补）\n· 夏空协奏没满不切，最多等 2.5 秒\n· 开关一次自动战斗就从启动轴重来",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Cartethyia, Ciaccona, Youhu",
+    "members": [
+      "Cartethyia",
+      "Ciaccona",
+      "Youhu"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Changli_Hiyuki_Jinhsi_1.3.2.zip",
+    "name": "Changli, Hiyuki, Jinhsi",
+    "description": "龙凤雪·今汐长离绯雪（视频：ImmortalRover「龙凤雪慢放招式配文字轴」+ 正常速度版「三个主c开始合轴」及其完整文字轴）\n持宏：长离。开局（或按 F 重开）先跑启动 40 格，之后按文字轴打 循环1 → 循环2 → 循环3（每段以绯雪归刃收尾，打完没脱战再从循环1 转），脱战才停\n编队建议 1今汐 2长离 3绯雪（宏按角色找人，不强制）\n处决：轴上有 F 提示才按；不想让宏按就把 Changli.py 里 USE_AUTO_F_BREAK 改成 False",
+    "author": "楽山",
+    "version": "1.3.2",
+    "team": "Changli, Hiyuki, Jinhsi",
+    "members": [
+      "Changli",
+      "Hiyuki",
+      "Jinhsi"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Changli_Jinhsi_Verina_2.0.0.zip",
+    "name": "Changli, Jinhsi, Verina",
+    "description": "龙凤维·今汐长离维里奈（视频：Sy1is「龙凤维轻松5000，附合轴的启动与循环宏」）\n持宏：长离。启动宏(22.3s) → 手动A：长离平A满4层离火→重击→大招→重击→变奏今汐 → 手动B：今汐一直打到一喷（中途协奏满了切长离打个E、能量够就开大）→变奏长离 → 循环宏(19.6s)，之后一直转\n两条宏照视频里的宏面板逐条回放，保底都挂在格子里（切人确认、强化E1连发、维E按到进CD、大招/龙喷盯HUD补按），关掉总开关 SAFETY 就是纯照宏打\n处决：今汐凌霄AA打完、今汐大招演完这两处自动按F（F_BREAK），其余时候不按——处决动画会藏HUD，会骗过龙喷/大招的判据",
+    "author": "楽山",
+    "version": "2.0.0",
+    "team": "Changli, Jinhsi, Verina",
+    "members": [
+      "Changli",
+      "Jinhsi",
+      "Verina"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Chisa_Suisui_YangYangSp_4.1.0.zip",
+    "name": "Chisa, Suisui, Yangyang: Xuanling",
+    "description": "秧千穗·2羽1苍（Sy1is 2026-09-26 宏面板 6 张 + 按这套宏跑的实录）\n持宏：秧秧·玄翎。启动宏(40.2s，穗穗3A起手) → 循环宏(38.5s) → 一直转；2羽1苍写在两条宏的末尾：变奏切秧秧→E→长按(1苍)→Q→R→E→长按(1羽)→点一下→长按(第2羽)→处决\n烟岚：穗穗延奏后约 6 秒(游戏时间)飞仙翾舞1，那一刻千咲要在场，之后千咲满协奏变奏切秧秧，秧秧才吃得到烟岚；日志每轮打印窗口用时和翾舞1时在场的是不是千咲\n保底（总开关 SAFETY，关掉就是纯照宏打）：切人确认补按、大招盯 HUD 补按、穗穗三段回路闸、千咲大招后快按强化E + 回场看 E 图案补按 + 等协奏时补强化E、秧秧流响闸、秧秧按 E 后看图案核对剑式、变奏后流响没空就放弃这一轮的苍保住两个羽、处决只按 F\n队伍槽位：1 穗穗 / 2 千咲 / 3 秧秧·玄翎（宏里的数字键按角色翻译回槽位，自己队伍顺序不一样也能跑）；图标判据在 16:9 下标定（2560x1440 实机、1080p 录屏）",
+    "author": "楽山",
+    "version": "4.1.0",
+    "team": "Chisa, Suisui, Yangyang: Xuanling",
+    "members": [
+      "Chisa",
+      "Suisui",
+      "Yangyang: Xuanling"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Chixia_Hiyuki_Youhu_1.0.0.zip",
+    "name": "Chixia, Hiyuki, Youhu",
+    "description": "绯雪单人刷声骸（参考视频：绯雪6居合单人轮椅轴速通手法）\n只打绯雪，釉瑚/炽霞只凑人数、从不切人；不放R2，变身一直保留\n没变身先变身：3A-E-声骸-按住左键出派生重击-R\n每只boss：3A-E-E长按落地-居合链（闪避进架势-左键-出刀后闪避接下一刀）-之后该A就A、有居合就居合\n怪一死就停手（每一步之间都查战斗状态）",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Chixia, Hiyuki, Youhu",
+    "members": [
+      "Chixia",
+      "Hiyuki",
+      "Youhu"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Denia_Mornye_Qingxiao_unknown.zip",
+    "name": "Denia, Mornye, Qingxiao",
+    "description": "清达莫",
+    "author": "unknown",
+    "version": "unknown",
+    "team": "Denia, Mornye, Qingxiao",
+    "members": [
+      "Denia",
+      "Mornye",
+      "Qingxiao"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Douling_Hsin_Suisui_1.2.0.zip",
+    "name": "Buling, Hsin, Suisui",
+    "description": "心卜穗（心/卜灵/穗穗）25 秒轮椅轴，持宏：心。心要用共鸣模态·电磁（用 6 链心实测）。切人按角色不按编队，编队顺序随意；16:9，默认键位（右键闪避、F 处决）；4K/2K/1080/720 都验过。\n启动轴：穗穗 3A-醒春潮 -> 卜灵 2A-跳A-E-A4-两段强化重击(少阴+少阳)-R -> 穗穗 A到三段回路满-Q-R -> 心(变奏) Q-A到应世心满-步红尘-转相(连按 R，解锁就放) -> 卜灵 2A-协奏满-Q-变奏心（等穗穗第一次翾舞过了再变奏，让心吃到烟岚）-> 心 A-E-连按E进统御众机-A到照世心打空(照世心雕像翻满 4 颗那一刻闪避，有处决提示就处决代替闪避)-按住临寰宇-万阙垂天 -> 协奏满变奏穗穗（这一波怪被打死了就等新怪刷出来再变奏）\n循环轴：穗穗(变奏) E -> 后面同启动轴\n卜灵卦象：读角色栏上方的卦象栏(艮/震)，按住重击到卦象少两个就松；凑不出一阴一阳就补艮/补震(补了会满协奏就不补)；空中进场 2A 打成下落就再补一轮 2A；卦象栏读不到时退回看重击图标外圈颜色。\n保底：醒春潮没亮一直 A 到开出来才切；卜灵卦象凑不齐就直接开 R，第二格补满协奏再 Q 变奏心；穗穗三段回路不满不开大（打完 4A 还差就补 E），大招前协奏不到 82% 先补；转相没出补到出；照世心没打空不按住；处决只认怪身上的 F 提示；万阙垂天图标没出来不按 R（防借相）；交棒前协奏不满先补；协奏环面积满了但没认成闭合也当满",
+    "author": "楽山",
+    "version": "1.2.0",
+    "team": "Buling, Hsin, Suisui",
+    "members": [
+      "Buling",
+      "Hsin",
+      "Suisui"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Douling_Lucy_Rebecca_1.0.0.zip",
+    "name": "Buling, Lucy, Rebecca",
+    "description": "露丽卜（露西/丽贝卡/卜灵）\n持宏：露西。露西、丽贝卡的流程同露丽维；卜灵照柯折卜：4a -> E -> a -> 长按重击(两段) -> Q -> R -> 打满协奏变奏丽贝卡\n处决：露西强化E后、回路重击打完后由宏按，其余手动",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Buling, Lucy, Rebecca",
+    "members": [
+      "Buling",
+      "Lucy",
+      "Rebecca"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Galbrena_Lupa_Mornye_1.1.0.zip",
+    "name": "Galbrena, Lupa, Mornye",
+    "description": "嘉露莫（嘉贝莉娜/露帕/莫宁）25 秒轮椅轴，持宏：嘉贝。照长风ei「嘉露宁 25s 循环轴」视频做的，实机已跑通。\n配置：嘉贝 0 链 / 露帕 0 链 / 莫宁 1 链，共鸣效率 嘉 120 / 露 125 / 莫 240 以上，声骸 蚀脊龙 / 荣耀狮像 / 炉芯机骸。切人按角色不按编队，编队顺序随意；16:9，2K / 1080p 已验，默认键位（右键闪避、F 处决）。\n启动轴：嘉贝 按住重击到第三段 -> 莫宁 地面普攻到静质量能满-按住升空-R，E-按住普攻到协奏满，Q -> 露帕(变奏) R-普攻破敌升空-Q-空中 A 到焰袭-落地 A -> 嘉贝 重击到第三段 -> 露帕 强化E -> 嘉贝(变奏) Q-A-处决-强化E-R-恶魔连段（两次出脚后闪避）-3 段重击 -> 变奏莫宁\n循环轴：莫宁(变奏) R，E-按住普攻到协奏满，Q -> 后面同启动轴\n保底：\n· 莫宁静质量能 / 相对动能 / 观测模式都读屏判；按住出炮被怪打断就松开重按一次\n· 露帕破敌看狼焰条清空；两个狼魂看 E 图标，被打断没出锐爪就长按重击补狼魂；变奏进场 R 能量不够就点普攻攒满再放\n· 嘉贝变奏入场等入场动作过完再出手；强化E 图标不亮不按（防按成普通E），按完外圈没灭再补；处决只认怪身上的 F 提示，boss 能处决时等入场镜头转回来再按\n· R / E / Q 被怪打断没放出去、图标还亮着就等 HUD 回来补按\n· 协奏环 0.99 哨兵但面积已满的当满；交棒前协奏不满先补\n· 开关一次自动战斗就从启动轴重来",
+    "author": "楽山",
+    "version": "1.1.0",
+    "team": "Galbrena, Lupa, Mornye",
+    "members": [
+      "Galbrena",
+      "Lupa",
+      "Mornye"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Galbrena_Qiuyuan_ShoreKeeper_1.0.0.zip",
+    "name": "Galbrena_Qiuyuan_Shorekeeper",
+    "description": "嘉仇守轮椅轴\n样本：01嘉贝01仇远11守\n共效：嘉贝130仇远135（轻云套）守270（共效仅供参考）\n位置：一号位嘉贝 二号位仇远 三号位守岸人\n实机已跑通 复现难度视BOSS而定 队伍容易被肘 选择开局boss时请多加斟酌",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Galbrena, Qiuyuan, Shorekeeper",
+    "members": [
+      "Galbrena",
+      "Qiuyuan",
+      "Shorekeeper"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Hiyuki_Lucilla_Suisui_1.1.1.zip",
+    "name": "Hiyuki_Lucilla_Suisui",
+    "description": "绯洛穗启动3居循环4居轴\n样本：61绯雪00洛00穗\n共效：绯雪127洛瑟拉161穗穗270\n位置：一号位穗穗 二号位洛瑟拉 三号位绯雪\n实机已跑通。v1.1.0 优化：\n1. 绯雪启动轴缩短为 A3→处决(有提示时)/闪避→EE→三居合→重击→R2，开场容错更高\n2. 穗穗启动轴强化E被打断会补按，确认放出才往下走\n3. 穗穗循环轴：回路满了R没亮会继续打到亮；没攒满三格时改普攻；放R前协奏不够先补\n4. 绯雪R2打死怪后先等下一波再切穗穗，不再愣住\n5. 洛瑟拉长按E按录屏校准到完美焦距(0.95s)，对焦期间连点R，回路一满马上开R\n6. 洛瑟拉变奏入场更早按E；变身结束协奏满就切绯雪，不再多A一下\nv1.1.1 优化：\n1. 洛瑟拉对焦成功后等追光结算完(约0.9s)再开R，不再打断追光少拿协奏，保证绯雪能变奏入场\n2. 洛瑟拉判断R是否放出更严格，被特效挡住画面不会误判成已放出而停按R\n3. 洛瑟拉回场时如果还在变身(追忆)状态，会自动长按攻击把照片打完退出，再正常交棒\n4. 修复R刚好在超时前放出时不打变身段、带着变身状态下场的问题",
+    "author": "楽山",
+    "version": "1.1.1",
+    "team": "Hiyuki, Lucilla, Suisui",
+    "members": [
+      "Hiyuki",
+      "Lucilla",
+      "Suisui"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Hsin_Jinhsi_ShoreKeeper_1.1.0.zip",
+    "name": "Hsin, Jinhsi, Shorekeeper",
+    "description": "心汐守（心/今汐/守岸人），持宏：心。心要用共鸣模态·同奏（用 6 链心实测）。切人按角色不按编队，编队顺序随意；16:9，默认键位（W 前进、右键闪避、F 处决）。\n启动轴：守岸人自闭启动（3A-E-2A-重击-前闪-A到回路满-重击-Q-R）-> 心（连续 A 到应世心满-按住出步红尘-转相）-> 今汐（Q-A-R-神霓飞芒-凌霄-惊龙破空）-> 心（照世相 4A-按住临寰宇-万阙垂天）-> 今汐（E 冷却中先普攻-神霓飞芒-凌霄3A-切守岸人 A到3格E补满强化重击-切回凌霄第4段-惊龙破空）-> 守岸人强化变奏\n循环轴：守岸人 A到回路满-强化重击-Q-R（协奏够了直接 Q-R）-> 后面同启动轴\n今汐在场随时处决（怪身上 F 提示或顶部谐度满）。\n保底：守岸人回路满了才重击（防小蝴蝶）；转相没放出来补到放出来；临寰宇按住被打断就重按；万阙垂天能量不够先普攻攒；开大/惊龙破空没出补按；今汐 E 冷却时不乱按；交棒前协奏不满先补；两次惊龙破空间隔撑够 25 秒拿同奏",
+    "author": "楽山",
+    "version": "1.1.0",
+    "team": "Hsin, Jinhsi, Shorekeeper",
+    "members": [
+      "Hsin",
+      "Jinhsi",
+      "Shorekeeper"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Hsin_Lily_Suoming_0.2.14.zip",
+    "name": "Hsin, Lily, Suoming",
+    "description": "心锁莉（心/锁暝/莉莉）同奏 5R 进阶轴，持宏：心。照长风ei「【同奏】2心锁莉-矩阵5R进阶」做（矩阵 120s 内 5 发万阙垂天）；作者 2 链心，启动轴心第一段进场应世心就满直接重击，0 链心会 A-闪避-A 补满（慢 1~2s）。心要用共鸣模态·同奏；锁暝的刻心念是长按。共鸣效率参考：心 113%、锁暝 117%（轻云 107%）、莉莉 260% 以上。切人按角色不按编队，编队顺序随意；16:9，默认键位（右键闪避，锁暝斜前闪按住 W+D）。Hsin.py 里 AXIS_KIND='12W' 可换回 12w 轮椅轴（v0.1.3 原样）；默认按莉莉带四星协奏武器配（第一个循环莉莉变奏入场不按 E 只点 A（点到到场 1.4s），E 挪到第二次上场按住重击前）；带专武把 R5_LY_4STAR 改成 False。\n启动轴：心 E -> 锁暝 Q -> 莉莉 R-连按闪避出梦乡-2A-按住普攻（按着按 E、Q；织梦重击-终章）-> 心（变奏）按住出步红尘-转相 -> 锁暝（同奏）R -> 心（变奏）Q-2A-闪避-3A-按住临寰宇-万阙垂天 -> 莉莉变奏\n循环轴：莉莉（变奏入场）E-A -> 心 3A-E -> 锁暝 2A-斜前闪（Boss 能处决就换成处决）-2A-Q -> 莉莉 到场就按住普攻（梦香没满连段自己补，织梦重击-终章）-Q-R（R 没好边 A 边等）-> 锁暝（变奏）E 无舍念-按住普攻刻心念 -> 心（变奏）A-闪避-马上按住出步红尘-转相 -> 锁暝（同奏）R -> 心（变奏）Q-2A-闪避-3A-按住临寰宇-万阙垂天 -> 莉莉变奏\n保底：交棒变奏都看头像光圈+协奏环互相确认；莉莉 R 后读到还在梦乡就按 R 结束梦乡、按住 1.5s 梦香满提示还亮着就松开重按一次、魇影/童话两种重击都认、R 前协奏不到 0.8（循环主段 0.86）先点 A 补、终章后协奏不满先 A 补再切；锁暝 R 没好不站着等，边 A 边按 R，R 演完马上切心；锁暝变奏进场妄执没满先 A 补，按强化E 被打断就松手连点 E 再按（最多 3 轮），协奏不满不切心（15s 上限只防打不到怪）；心花图标没亮先 A、出成普通重击就重按、转相没放出来补到放出来；心雕像读不到照样闪避、临寰宇被打断重按、万阙垂天认不出边 A 攒边看；心切莉莉前补协奏；处决只在 Boss 头像外圈满且读到中间 F 提示时按，没出就照原流程；切人失败这圈放弃、下一圈从莉莉重来。\n实机：v0.2.0 跑过 1 局（11-19 18:53），v0.2.1 按那局改了处决判据（矩阵里处决不藏 HUD，看 Boss 外圈清空）、处决演完才开始锁暝那 1.3s 普攻、莉莉 Q 后马上 R；v0.2.2 按 11-19 19:20 那局把心1 改成闪避后直接试按（照视频，不等花图标），没出才点 A 等花；v0.2.3 心0 点 A 照视频拉到 1.4s 再 E（多吃 A3 那截应世心）；v0.2.4 按 11-19 20:17 那局把循环莉莉主段改成到场就按住（不先点 A 读梦香满，省 0.5~1.1s），Q 读 1 帧就按 R；v0.2.5 按 20:39/20:42 两局：莉莉 R 不先读亮直接连按 0.5s（R 框单帧闪掉曾白攒 0.6s 普攻）、锁暝刻心念后读数满没光圈 0.2s 就点 A 补（长按刻心念只在收招给 +40，协奏偏紧，差 1~2% 时原来要多等 1s），这几处 21:21 实机过；v0.2.6 按 11-19 21:21 那局（第一个循环万阙垂天 1:14.80，视频 1:16.86）：启动轴开头锁暝 Q 读到 CD 涨 1 帧就切、莉莉到场直接按 R（原来心E到莉R按下 0.615s，视频 0.40s），启动轴莉莉照作者点 5 下 A 就按住普攻、按着按 E 和 Q（E/Q 走 SendInput 键盘，不打断按住；E 没读到进 CD 就松手走老路），四星圈莉莉第一次上场点 A 点到到场 1.4s 再切（原来点 3 下就切，第二次上场要多打 1s 才进引导），入场 E 出了的童话圈认不出引导按 4.6s 就松（原来 5.3s）；v0.2.7 修 v0.2.6 实机（11-19 21:50 两局）莉莉启动轴按住带过 E/Q 时 0.17s 就松手、重击没出：梦香刚满时重击位的花比中间的左键满提示早 1~2 帧认到，被当成引导开始，提示认到后又被当成引导结束；现在花+提示连 2 帧 = 待按、退回没开始，只有花真没了才算终章，21:57 实机启动轴已和视频持平；v0.2.8 按 11-19 21:57 那局（第一个循环万阙垂天 1:14.67，视频 1:16.86）：循环轴心1 闪避改成跟视频一样的 W+A 斜前闪（原来是不带方向的右键=往后跳，闪后按住冲过去碰不到 Boss 就出成普通重击，19 次试按只成 7 次，失败一次多 1.0~1.5s），右键后 0.21s 按住不变，启动轴没动，未实机；v0.2.9 按 11-19 22:19~22:52 十一局：心1 闪后试按门槛 0.58->0.82（右半 >=0.81 试按 14 次成 12 次，<=0.77 的 7 次全出成普通重击、一次多 ~1.5s），不够就接着点 A 到连 2 帧够再按；心2 切莉莉前补协奏不再按 E、只点 A（上限 2s）——按了 E 下一圈心0 的 E 还在冷却，心1 应世心少 ~2.5 格；锁暝第一次上场 Q 前读协奏，不到 0.53 接着点 A（上限 0.8s）；v0.2.10 按 11-19 23:26 实机：锁0 补 A 删掉（A x4 0.8s 只涨 0.02~0.03，每圈白多 0.8 游戏秒，锁b 满不满照旧对不上），心1 试按\"按下后才满\"要按住 0.6s 还没清空才重按（0.25s 就重按会打断本来要出的步红尘，L3 多 0.6s），锁b 刻心念后读数满等光圈 0.2->0.1s、保变奏点 A 0.2->0.17s 一下；v0.2.12 锁0 不再处决、每圈照视频闪避，处决挪到锁R 演完、同奏切心2 之前（处决只要落在锁0~锁b 之间锁b 就常差 1~2% 协奏：锁0 处决 36 圈没满 12 圈、闪避 9 圈全满；v0.2.11 挪到锁0 Q 前照样没满）；启动轴没动；v0.2.13 按 11-20 00:18 录屏量锁暝协奏环：锁暝带同奏切走协奏不扣，锁R 那 0.41 留到下一圈，刻心念按住前 0.617 的那圈没满、0.633/0.656 满，差的就是边上那 1~2%：锁R 演完点 2 下 A 再看处决（原来只放技能、外圈满了也不出 F 提示，一次没处决上），刻心念松手 0.3s 起就一直点 A 到光圈（原来干等 0.6s 才点），四星圈莉莉 R 前协奏不到 0.86 先补 A（0.80~0.83 的 6 圈 3 圈 R 后没满，锁暝普通入场没碎霆）。v0.2.14 对照教学视频：锁0 闪避右键到 Q 视频 1.70s、我们 1.45s，Q 正好压在锁暝红色斩击上把 A4 后面的地面连击切了（协奏环按 Q 那刻停涨，视频连击打到 Q 后 ~0.3s），闪后 A 点完先停 0.25s 再 Q，处决放回锁暝闪避位（Boss 能处决就顶替那一闪，锁0 一直在点 A，F 提示出得来），锁R 演完不再处决、也不点那 2 下 A；未实机；心、锁暝、光圈的判据照抄心锁守 v2.0.0（2K/1080 实机过），莉莉的判据用框架原版莉莉的（12w 轴实机修过童话/魇影）。",
+    "author": "楽山",
+    "version": "0.2.14",
+    "team": "Hsin, Lily, Suoming",
+    "members": [
+      "Hsin",
+      "Lily",
+      "Suoming"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Hsin_Rover_Suisui_1.1.0.zip",
+    "name": "Hsin, Rover, Suisui",
+    "description": "心雷穗（心/雷主·导电/穗穗）25 秒轮椅轴，持宏：心。心要用共鸣模态·电磁。切人按角色不按编队，编队顺序随意；16:9，默认键位（右键闪避、F 处决）。\n启动轴：穗穗 3A-醒春潮 -> 雷主 E-空中A下落-落地再切-> 穗穗 A到三段回路满-Q-R -> 雷主(变奏) Q-A到电涌满-点按E(超负荷)-R -> 心(变奏) Q-A到应世心满-步红尘(清空起连按R)-转相-3A-E-连按E进统御众机-A到照世心打空(照世心雕像翻满 4 颗那一刻闪避，有处决提示就处决代替闪避)-按住临寰宇-万阙垂天 -> 协奏满(没怪先等新一波)变奏穗穗\n循环轴：穗穗(变奏) E-3A -> 雷主 E-空中A下落-落地再切 -> 穗穗 A-Q-R -> 后面同启动轴（心照世相改成 2A-E，等普通 E 打完再强化 E）\n保底：醒春潮没亮一直 A 到开出来才切；穗穗三段回路不满不开大，大招前协奏不到 82% 先补（大招只回 20 协奏，不看濯雨时）；雷主回路条右边 [E] 小框亮了（电涌满）马上按超负荷（只短按），6.5 秒还没满就先用雷引贴脸再补满，第一格电涌已满就不按 E（免得把超负荷用掉）；照世相 E 后没进统御众机就边按 E 边补 A；雷主到场 6.3 秒（游戏时间）内不切心，保证穗穗第一次翾舞时雷主在场；转相没出补到出；照世心没打空不按住；处决只认怪身上的 F 提示；万阙垂天图标没出来先普攻攒能量再放、攒不到不按 R（防借相）；协奏环 0.99 哨兵但面积已满的当满；万阙垂天后不按 E；交棒前协奏不满先补",
+    "author": "楽山",
+    "version": "1.1.0",
+    "team": "Hsin, Rover, Suisui",
+    "members": [
+      "Hsin",
+      "Rover",
+      "Suisui"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Hsin_ShoreKeeper_Suoming_2.0.0.zip",
+    "name": "Hsin, Shorekeeper, Suoming",
+    "description": "心锁守（心/锁暝/守岸人）同奏轮切轴，持宏：心。默认是长风ei「心锁守-25s轮切轴」那套（Hsin.py 里 AXIS_KIND='LQ'）；改成 'V1' 就是 v1.0.0 的 5R 轴（LOOP_KIND 选它的循环）。心要用共鸣模态·同奏；锁暝的声骸按暗鸟写；守岸人带奇幻变奏协奏更稳。作者心 2 链（开局心一上场应世心就满；0 链会先点 A 补满再出步红尘，启动轴多 ~3s）。切人按角色不按编队，编队顺序随意；16:9，默认键位（W 前进、右键闪避）。\n启动轴：守岸人 3A-E-2A-重击-R-A到回路满-强化重击-Q-A到头像光圈出来（协奏真满） -> 锁暝（变奏）R-A-暗鸟 -> 心（同奏）声骸-应世心满就按住出步红尘（不满先点 A）-转相-照世相 E -> 锁暝（同奏）A到妄执满-E 无舍念-按住普攻刻心念（转圈是时停，光圈出来才松） -> 心（变奏）A到第5颗雕像-闪避-A到第7颗按住临寰宇-万阙垂天-白屏时停里 E -> 守岸人变奏\n循环轴：守岸人（变奏入场）3A-E-2A-重击-（有处决提示就处决）-Q-R（R 前协奏够就演出里切锁暝，不够演完 A 到光圈） -> 锁暝（R 没好就一直 A，好了马上放）-> 后面同启动轴\n保底：守岸人交棒锁暝只认头像光圈（协奏环快满时读数会误报满）；锁暝 R 没好不站着等，边 A 边按 R；锁暝按强化E 被打断就松手连点 E 再按（最多 3 轮）；锁暝协奏不满不切心：一直 A、妄执满了再出刻心念，光圈出来才变奏心（15s 上限只防打不到怪）；心花图标没亮先 A、出成普通重击就重按、转相没放出来补到放出来；心雕像读不到照样闪避、临寰宇被打断重按、万阙垂天认不出边 A 攒边看；心切守前补协奏；切人失败这圈放弃、下一圈从守岸人重来。\n5R 轴作者 2K 实机 Boss 挑战 5R；轮切轴是新加的，作者 2K 实机跑的圈数还不多。读屏框（应世心条、头像光圈）1080p 用录屏缩放离线验过。",
+    "author": "楽山",
+    "version": "2.0.0",
+    "team": "Hsin, Shorekeeper, Suoming",
+    "members": [
+      "Hsin",
+      "Shorekeeper",
+      "Suoming"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Iuno_JingRan_ShoreKeeper_1.0.0.zip",
+    "name": "Iuno, JingRan, Shorekeeper",
+    "description": "景月守 25 秒轮椅轴（视频：长风ei「景月守-25秒轮椅轴」）\n持宏：景燃。启动轴 守R-3A-E-2A重击闪-3A重击Q -> 尤诺 -> 景燃；循环轴每圈从守岸人变奏入场开始\n景燃大招后全程按住左键，只点 E / 闪避断A4 / 处决\n尤诺首位声骸按海之女（尤诺E之后放Q）；带无常凶鹭(轻云出月)改 JingRan.py 的 IU_QINGYUN = True（循环轴守岸人E后切尤诺点Q）",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Iuno, JingRan, Shorekeeper",
+    "members": [
+      "Iuno",
+      "JingRan",
+      "Shorekeeper"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Lucy_Mornye_Rebecca_1.0.0.zip",
+    "name": "Lucy, Mornye, Rebecca",
+    "description": "露莫丽（露西/莫宁/丽贝卡）\n持宏：露西。露西、丽贝卡的流程同露丽守（视频：长风ei「露丽守-联动队：25秒轮椅轴教学」）；守岸人那一段换成莫宁最简流程\n莫宁 启动轴：普攻满核心升天 -> 空中A3 -> E -> 强化重击 -> R -> Q；循环轴：变奏入场直接空中A3 -> E -> 强化重击 -> R -> Q\n处决：宏不自动按F，要处决请手动按",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Lucy, Mornye, Rebecca",
+    "members": [
+      "Lucy",
+      "Mornye",
+      "Rebecca"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Lucy_Rebecca_ShoreKeeper_1.0.0.zip",
+    "name": "Lucy, Rebecca, Shorekeeper",
+    "description": "露丽守·联动队 25 秒轮椅轴（视频：长风ei「露丽守-联动队：25秒轮椅轴教学」）\n持宏：露西。启动轴 露E1-R -> 守 -> 一圈；循环轴每圈从守岸人变奏入场开始，到露西大招后变奏守岸人结束\n守岸人那一段照搬日月守的守岸人流程\n处决：宏不自动按F，要处决请手动按",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Lucy, Rebecca, Shorekeeper",
+    "members": [
+      "Lucy",
+      "Rebecca",
+      "Shorekeeper"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Lucy_Rebecca_Verina_1.0.0.zip",
+    "name": "Lucy, Rebecca, Verina",
+    "description": "露丽维（露西/丽贝卡/维里奈）\n持宏：露西。露西、丽贝卡的流程同露莫丽；维里奈：E -> Q -> R -> 二段跳 -> 空中A，协奏满变奏丽贝卡，不满多A几下\n处决：只在露西变奏入场时由宏按，其余手动",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Lucy, Rebecca, Verina",
+    "members": [
+      "Lucy",
+      "Rebecca",
+      "Verina"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  },
+  {
+    "filename": "Phoebe_Verina_Zani_1.0.2.zip",
+    "name": "Phoebe, Verina, Zani",
+    "description": "赞菲维轮椅轴 样本：01赞妮01菲比2链维里奈带精1奇幻变奏 共效：赞妮115菲比130维里奈260 位置：一号位赞妮 二号位菲比 三号位维里奈 实机已跑通，建议走地BOSS开 赞妮对空能力太差 维里奈理论上2链以下也可以使用 但是可能打不到4R fix：修改了在新版本下代码错误的问题\nv1.0.2 优化:\n· 修复赞妮开了大招被误判没开、反复按 R/E 补救\n· 修复 R2 按不出来, R2 后的 E 不再连按到底\n· 第三套终夜最多等 4 秒, 不亮就直接 R2",
+    "author": "unknown",
+    "version": "1.0.2",
+    "team": "Phoebe, Verina, Zani",
+    "members": [
+      "Phoebe",
+      "Verina",
+      "Zani"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Qiuyuan_ShoreKeeper_Xigelika_unknown.zip",
+    "name": "Qiuyuan, Shorekeeper, Sigrika",
+    "description": "西仇守",
+    "author": "unknown",
+    "version": "unknown",
+    "team": "Qiuyuan, Shorekeeper, Sigrika",
+    "members": [
+      "Qiuyuan",
+      "Shorekeeper",
+      "Sigrika"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": []
+  },
+  {
+    "filename": "Sanhua_Suoming_Verina_1.0.0.zip",
+    "name": "Sanhua, Suoming, Verina",
+    "description": "锁散维（锁暝/散华/维里奈）锁暝主C轴，持宏：锁暝。照「【锁散维】输出还行」视频做的，一圈约 29~31 秒（被锁暝 R 的 25 秒冷却卡住）。切人按角色不按编队，编队顺序随意；16:9，默认键位，2K 和 1080 都能用。声骸：散华带暗鸟（变身型，只在交棒前按一下就切人），锁暝带脱手声骸（在刻心念时停里放）。维里奈 0 链也能用（2 链协奏攒得更快）。\n启动轴：散华 E-按住普攻-按着放R-演完松手出重击爆裂 -> 维里奈 E-声骸-R-跳A到协奏满（0 链协奏攒得慢，最多跳 8 秒） -> 锁暝（变奏，进念深）站一下 -> 散华 点A到协奏满-声骸只按一下 -> 锁暝（变奏）R-E破隙（封印之主）-按住普攻到妄执满（挨打掉血就松开重按，看到处决提示就松开按 F、处决完接着按住）-无舍念-按住普攻刻心念（时停里放声骸）-念起点A到锁妄念亮（自己认紫圈图标）-锁妄念-协奏满 -> 散华变奏\n循环轴：散华（变奏入场）E-按住普攻-按着放R-演完松手出重击爆裂（跟启动轴一样，三块冰一起引爆） -> 后面同启动轴（维里奈若是变奏入场在空中，先等落地再放 E/R）（锁暝 R 没转好就边 A 边等）\n保底：切人超时等 HUD 回来再切，最多重试 4 次，都失败这圈作废、下一圈从散华重来；散华重击读能量条光标，进冰痕区才松手；散华 E 没进 CD 补按、第二次上场协奏不满补 E；锁暝破隙没进 CD 再按；R 亮了没放出去重按、不亮攒能量；锁暝刻心念按住期间无舍念没放出来就松手连点 E 再按；锁暝攒妄执/念起点A时怪没了（打死/换波）就松手、按中键等新怪（最多 9 秒，不算进上限），怪还在但协奏 2.5 秒没涨（打空）就松开按中键再按住；锁暝念起点A到锁妄念打出来最多等 20 秒，锁妄念点了没出就接着点A、满了再点 E；维里奈变奏入场在空中就等落地再放 E/R；妄执/协奏攒不满有上限照往下走。",
+    "author": "楽山",
+    "version": "1.0.0",
+    "team": "Sanhua, Suoming, Verina",
+    "members": [
+      "Sanhua",
+      "Suoming",
+      "Verina"
+    ],
+    "timestamp": 0,
+    "source": "coco-ww-char-code",
+    "runtime_missing": [
+      "src.combat.MacroKit"
+    ]
+  }
+]

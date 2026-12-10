@@ -24,13 +24,16 @@ class EndgameCustomTest(unittest.TestCase):
                 self.roster.set_chain(name, 6)
 
     def test_native_catalog_usable_without_workshop(self):
-        self.assertGreater(len(self.entries), 0)
-        self.assertTrue(all(entry.runs_custom_code is False for entry in self.entries))
-        self.assertTrue(all(entry.source == axis_catalog.SOURCE_NATIVE for entry in self.entries))
+        natives = axis_catalog.native_entries()
+        self.assertGreater(len(natives), 0)
+        self.assertTrue(all(entry.runs_custom_code is False for entry in natives))
+        self.assertTrue(all(entry.source == axis_catalog.SOURCE_NATIVE for entry in natives))
+        self.assertTrue(any(entry.source == axis_catalog.SOURCE_NATIVE for entry in self.entries))
 
     def test_refresh_workshop_is_noop_in_custom_build(self):
-        # 不联网、不误删已有缓存；返回 0 条表示这一阶段没有工坊轴。
+        # 不联网、不误删已有缓存；工坊轴来自随包的离线种子，不走 refresh。
         self.assertEqual(axis_catalog.refresh_workshop_codes(), 0)
+        self.assertGreater(sum(1 for e in self.entries if e.source == axis_catalog.SOURCE_WORKSHOP), 0)
 
     def test_manual_team_is_honored(self):
         team = ('Aemeath', 'Linnai', 'Mornye')

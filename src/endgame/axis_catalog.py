@@ -73,6 +73,9 @@ FARM_KEYWORDS = ('4C', '4c', '速刷', '刷图', '单人刷', '刷声骸')
 
 OVERRIDES_FILE = Path(__file__).with_name('axis_overrides.json')
 WORKSHOP_CACHE = Path('cache') / 'endgame' / 'workshop_codes.json'
+# 随包附带的 coco 工坊离线种子(configs/workshop_cache/coco_index.json + coco_codes/*.zip)。
+# 只读, 不写回; 运行时 cache/endgame/workshop_codes.json 仍是主缓存, 这里只补没缓存到的部分。
+COCO_BUNDLED_INDEX = 'coco_index.json'
 
 # 内置代码的标准队(压测工具 tools/char_fuzz.py 也用这份)。顺序无所谓, 号位见 NATIVE_POSITIONS
 NATIVE_STANDARD_TEAMS = [
@@ -119,6 +122,7 @@ class AxisEntry:
     is_live: bool = False  # local_folder 是不是正在生效的队伍目录
     variant_id: str | None = None
     note: str = ''
+    runtime_missing: tuple = ()  # 轴脚本硬依赖但我们框架没有的模块; 只能规划参考, 不能导入执行
 
     @property
     def team_key(self):
@@ -486,7 +490,10 @@ def workshop_entries(codes, overrides=None):
         entry = _entry_from_text(members, SOURCE_WORKSHOP, code.get('name'), code.get('author'),
                                  code.get('version'), code.get('description'),
                                  filename=filename, timestamp=timestamp, code=code)
-        entries.append(_apply_override(entry, overrides.get(filename)))
+        entry = _apply_override(entry, overrides.get(filename))
+        # 随包 coco 种子的轴脚本可能硬依赖我们没有的模块; 规划可用, 导入执行不可用。
+        entry.runtime_missing = tuple(code.get('runtime_missing') or ())
+        entries.append(entry)
     return entries
 
 
@@ -597,9 +604,24 @@ def build_catalog(workshop_codes=None, include_local=True, include_native=True, 
 
 # ---------------- 工坊索引缓存 ----------------
 
+def bundled_coco_codes(path=None):
+    """随包附带的 coco 工坊索引; 读不到就当没有, 不影响原有工坊缓存。"""
+    if path is None:
+        try:
+            from ok.util.config import Config
+            path = Path(Config.config_folder) / 'workshop_cache' / COCO_BUNDLED_INDEX
+        except Exception as error:  # noqa: BLE001 单测/未初始化环境下没有 Config
+            logger.debug(f'endgame: coco workshop index unavailable: {error}')
+            return []
+    return [code for code in _read_json_list(path) if isinstance(code, dict)]
+
+
 def load_cached_workshop_codes(path=WORKSHOP_CACHE):
-    payload = _read_json_list(path)
-    return [code for code in payload if isinstance(code, dict)]
+    codes = [code for code in _read_json_list(path) if isinstance(code, dict)]
+    seen = {str(code.get('filename') or '') for code in codes}
+    codes.extend(code for code in bundled_coco_codes()
+                 if str(code.get('filename') or '') not in seen)
+    return codes
 
 
 def _read_json_list(path):
@@ -622,7 +644,7 @@ def refresh_workshop_codes(path=WORKSHOP_CACHE):
     """联网拉一次工坊索引并缓存(要联网, 放后台线程)。返回条数。
 
     定制层适配：本阶段不引入 coco 的工坊下载底座，保留接口但不联网；
-    规划层只用内置标准队与手动配队，工坊轴留待后续阶段接入。
+    工坊轴来自随包的 coco 离线种子(bundled_coco_codes)与本地缓存。
     """
     try:
         from src.char.Workshop import fetch_all_workshop_teams

@@ -1,8 +1,8 @@
 """自动打本 · 配队规划页（第一阶段：手动配队 + 规划验证，不启动任何打本任务）。
 
 角色池、命座、每个位置用谁都存在 configs/endgame_roster.json 与 configs/EndgameTab.json，
-与 coco 的存盘格式一致，后续接执行层时不用迁移。本页只用内置标准队与自选队排配队，
-不联网、不读工坊数据，也不会改任何现有战斗逻辑。
+与 coco 的存盘格式一致，后续接执行层时不用迁移。候选轴来自内置标准队、随包的
+coco 工坊离线种子与手动指定队；本页不联网、不会改任何现有战斗逻辑。
 """
 # 来源: wk321425/coco-ww v2.0.0 (AGPL-3.0); 移植修改: ok-ww-cloud-custom, 2026-12-10
 import json
@@ -239,7 +239,9 @@ class EndgamePlanTab(CustomTab):
     def calculate(self):
         roster = self.book.roster()
         entries = axis_catalog.build_catalog(include_local=False, include_native=True)
-        lines = [f'内置标准队 {len(entries)} 支；角色库 {len(roster.owned_classes())} 人。', '']
+        native = sum(1 for entry in entries if entry.source == axis_catalog.SOURCE_NATIVE)
+        workshop = sum(1 for entry in entries if entry.source == axis_catalog.SOURCE_WORKSHOP)
+        lines = [f'内置标准队 {native} 支；工坊轴 {workshop} 支；角色库 {len(roster.owned_classes())} 人。', '']
         for mode, label in ((planner.MODE_TOWER, '逆境深塔'),
                             (planner.MODE_MATRIX, '终焉矩阵'),
                             (planner.MODE_WASTES, '冥歌海墟')):
@@ -259,6 +261,9 @@ class EndgamePlanTab(CustomTab):
                 form = row.candidate.entry.rover_form
                 text = team_zh(members, form)
                 detail = f'{row.candidate.entry.kind_label} {row.candidate.score:.0f}分'
+                missing = row.candidate.entry.runtime_missing
+                if missing:
+                    detail += '；轴缺 ' + '/'.join(missing) + '（仅规划参考，暂不可导入执行）'
                 if row.issues:
                     detail += '；' + '；'.join(row.issues)
                 lines.append(f'  - {row.slot}：{text}（{detail}）')
