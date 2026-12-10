@@ -23,6 +23,10 @@ class Globals:
         # 手机投屏在后面, 它的优先级更高(会覆盖成手机设备)。
         self._apply_stream_window()
         self._apply_phone_mirror()
+        # 云游戏兼容设置: 分辨率写回 browser.resolution(启动时读一次, 须在浏览器设备
+        # 创建前), 兼容模式下放宽 16:9 契约。必须放在设备模式应用之后, 免得与投屏
+        # 的放宽互相覆盖。
+        self._apply_cloud_compat()
         # 低侵入「减特征」层(默认关闭): 只在 %APPDATA%/ok-ww-custom/stealth_lite.json
         # 写了 {"enable": true} 时安装, 且默认 only_pc_exe=true —— 只有本地 PC 客户端
         # 才启用, 云游戏/手机投屏/远控窗口一律跳过(见 stealth_lite.is_local_pc_exe)。
@@ -202,6 +206,21 @@ class Globals:
             return
         config['supported_resolution'] = {'ratio': None, 'min_size': None, 'resize_to': None}
         logger.info('手机投屏模式: 已放宽 16:9 分辨率契约(画面比例由手机决定)。')
+
+    @staticmethod
+    def _apply_cloud_compat():
+        """应用云游戏兼容设置(分辨率 + 兼容模式放宽契约)。
+
+        分辨率在 BrowserCaptureMethod.__init__ 时读 ``og.config['browser']``
+        一次, 所以只在启动时写回才有意义; 兼容模式的 ESC 刹车/esc=False 则在
+        运行时读(见 touch_mode / BaseWWTask), 改完不重启也能生效。
+        """
+        try:
+            from src import cloud_compat
+            cloud_compat.apply_resolution()
+            cloud_compat.relax_resolution()
+        except Exception as e:
+            logger.warning(f'apply cloud compat failed: {e}')
 
     @property
     def yolo_model(self):

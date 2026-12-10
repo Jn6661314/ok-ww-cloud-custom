@@ -472,6 +472,25 @@ android_config_option = ConfigOption('MuMu 安卓 Config', {
        'Force Pynput': '远控软件基本不处理窗口消息(PostMessage), 必须用真实键鼠事件, 保持开启',
    }, show_at_tab=True, icon='monitor')
 
+# 云鸣潮(浏览器云游戏)专用设置。默认全部不改现状: 兼容模式关、分辨率沿用
+# config 里的 (1600,900)。只有用户显式开启/选择时才覆盖框架行为。
+cloud_config_option = ConfigOption('云游戏', {
+    '兼容模式Enable': False,
+    '画面分辨率': '1600x900',
+}, description='云鸣潮(浏览器云游戏)兼容设置', config_type={
+    '兼容模式Enable': {'group': '云鸣潮兼容'},
+    '画面分辨率': {'type': 'drop_down', 'options': ['1600x900', '1920x1080', '1280x720'],
+                    'group': '云鸣潮兼容'},
+}, config_description={
+    '兼容模式Enable':
+        '开启后: 任务判不到大世界时不再自动反复按 ESC(改由云游戏错误恢复链重启浏览器), '
+        '并给返回键加刹车(10秒内最多5次)、放宽16:9分辨率校验。'
+        '用于修复「OCR正常但识别框偏移→一直重复ESC卡死」。默认关闭, 需要重启 ok-ww。',
+    '画面分辨率':
+        '云游戏浏览器窗口/画布分辨率。默认 1600x900; Win11 可上 1920x1080, '
+        'Win10 上 1080p+WebRTC 会闪退请勿选。改完需重启 ok-ww。',
+}, show_at_tab=True, icon='monitor')
+
 config = {
     'debug': False,  # Optional, default: False
     'custom_tasks': True,
@@ -500,7 +519,7 @@ config = {
     ],
     # 手机投屏/远程串流三合一, 只保留一个 option(内部名仍为 MuMu 安卓 Config)
     'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option,
-                       android_config_option],
+                       android_config_option, cloud_config_option],
     'ocr': {
         'lib': 'onnxocr',
         'auto_simplify': True,

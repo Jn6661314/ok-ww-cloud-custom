@@ -140,6 +140,9 @@ RELATIVE_FILES = [
     # 云鸣潮：每个账号一个浏览器 profile（纯 okww 侧目录切换，不改框架）
     'src/cloud_browser.py',
     'src/cloud_recovery.py',
+    # 云游戏兼容模式(opt-in, 默认关闭): ESC 刹车 + 不自动按 ESC + 放宽 16:9;
+    # 并提供云游戏分辨率选择(写回 browser.resolution)。
+    'src/cloud_compat.py',
     # 云鸣潮战斗奖励副本出错后的现场续打（无音区等，不再从 F2 重进）
     'src/reward_dungeon_recovery.py',
     # 远控/串流窗口(试验性)：UU远程/ToDesk/向日葵/Parsec 的窗口当 PC 设备，

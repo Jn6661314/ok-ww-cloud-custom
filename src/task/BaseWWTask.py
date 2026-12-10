@@ -1357,6 +1357,16 @@ class BaseWWTask(BaseTask):
         return cancel
 
     def ensure_main(self, esc=True, time_out=30):
+        # 云游戏兼容模式: 判不到大世界时不再自动按 ESC。云端 back 是 Playwright
+        # 的 Escape, 识别框偏移时会每 2 秒按一次、连按 10 分钟卡死; 关掉后交给
+        # cloud_recovery 的重启浏览器自恢复(wait_cloud_ready 本来就用 esc=False)。
+        if esc and self.is_browser():
+            try:
+                from src import cloud_compat
+                if cloud_compat.compat_enabled():
+                    esc = False
+            except Exception:
+                pass
         self.info_set('current task', f'wait main esc={esc}')
         self.login_screen_visible = False
         if not self.logged_in:
@@ -1399,6 +1409,14 @@ class BaseWWTask(BaseTask):
         if self.handle_cloud_disconnect():
             return self.in_team_and_world()
         if esc:
+            # 兼容模式兜底: 即便上层直接以 esc=True 调进来, 云端也不按 ESC。
+            if self.is_browser():
+                try:
+                    from src import cloud_compat
+                    if cloud_compat.compat_enabled():
+                        return False
+                except Exception:
+                    pass
             self.log_debug('main esc')
             self.touch.back(after_sleep=2)
             return False

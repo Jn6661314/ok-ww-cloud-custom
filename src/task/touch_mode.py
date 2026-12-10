@@ -22,6 +22,8 @@
 
 import time
 
+from src import cloud_compat
+
 # 触屏语义键位(统一在 ADB_KEY_MAP 里映射成合法 KEYCODE_*)。
 # 键位表: [ ` ] = 菜单/跳过; 触屏的返回与打开菜单是同一个按钮, 就是它。
 TOUCH_MENU_BACK_KEY = '`'  # -> ADB_KEY_MAP -> KEYCODE_GRAVE (返回 = 打开菜单 = 菜单/跳过键)
@@ -57,6 +59,8 @@ class TouchMode:
         self.task = task
         self._back_times = []
         self._back_storm_warned = False
+        # 云游戏兼容模式下的 back 刹车(独立于投屏刹车, 两者不共用计数)。
+        self._cloud_back_brake = cloud_compat.BackBrake()
 
     @property
     def is_touch(self):
@@ -134,12 +138,26 @@ class TouchMode:
             return False
 
     def back(self, after_sleep=0):
-        """返回/关闭一层。触屏用键位表的菜单/跳过键 `; PC/云维持原 back()(esc)。"""
+        """返回/关闭一层。触屏用键位表的菜单/跳过键 `; PC/云维持原 back()(esc)。
+
+        云游戏兼容模式开启时, 云端 back(ESC) 也走投屏同款滑动窗口刹车:
+        判不到大世界时最多按几次就停手并告警, 避免"识别框偏移 -> 一直按 ESC"
+        卡死 10 分钟。默认关闭, 行为与原来完全一致。
+        """
         if self.is_touch:
             if self.is_phone_mirror and not self._back_allowed():
                 return False
             self.task.send_key(TOUCH_MENU_BACK_KEY, after_sleep=after_sleep)
         else:
+            if self.is_cloud and cloud_compat.compat_enabled():
+                def warn():
+                    log = getattr(self.task, 'log_warning', None)
+                    if log:
+                        log(self.task.tr(
+                            '云游戏连续返回无效, 已暂停按 ESC; 请检查画面是否卡在加载页/副本, '
+                            '或到「云游戏」关闭兼容模式'))
+                if not self._cloud_back_brake.allow(warn=warn):
+                    return False
             self.task.back(after_sleep=after_sleep)
 
     def _back_allowed(self):
