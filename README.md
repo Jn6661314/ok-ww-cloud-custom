@@ -48,6 +48,7 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 | **ok-wuthering-waves（鸣潮官方自动化项目）** | <https://github.com/ok-oldking/ok-wuthering-waves> | 本仓库的所有游戏逻辑、图像识别与任务框架均来自该项目，版权归原作者所有 |
 | **ok-script** | <https://github.com/ok-oldking/ok-script> | 上游使用的自动化框架，`ok/device/capture_methods/browser.py` 的定制基于它 |
 | **队伍代码工坊离线快照** | <https://github.com/yamadafz/ok-ww-char-code> · <https://github.com/gangtaiyouxi-alt/ok-ww-char-code> | 社区公开快照，仅用于工坊数据离线回退；后者多出的 12 个配置已并入，`workshop_cache/WORKSHOP-NOTICES.md` 保留作者署名与许可条款 |
+| **coco-ww v2.0.0** | <https://github.com/wk321425/coco-ww> | 自动打本（逆境深塔/终焉矩阵/冥歌海墟）的配队规划层来源，AGPL-3.0（基于 ok-ww v3.8.0）；第一阶段只移植规划与手动配队、不含打本任务，移植文件头已按 AGPL §5(a) 标注来源与修改日期 |
 
 - 本仓库遵循与上游一致的 **GNU Affero General Public License v3.0**，完整许可证见 [`LICENSE.txt`](LICENSE.txt)。
 - 本项目与 `ok-oldking` 官方无任何隶属关系，"角色代码/编队自定义轴/工坊"功能是从**上游自身历史版本**（删除提交 `d0a59291` 的父提交）恢复并适配新版 GUI，并非本仓库原创。

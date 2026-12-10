@@ -516,6 +516,8 @@ config = {
     # 自定义轴（队伍代码/队伍工坊）：ok-ww 历史版本自带，现以自定义页签形式保留。
     'custom_tabs': [
         ["src.gui.CharacterCodeTab", "CharacterCodeTab"],
+        # 自动打本配队（第一阶段：手动配队 + 规划验证，不注册打本任务、不改战斗逻辑）
+        ["src.gui.EndgamePlanTab", "EndgamePlanTab"],
     ],
     # 手机投屏/远程串流三合一, 只保留一个 option(内部名仍为 MuMu 安卓 Config)
     'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option,

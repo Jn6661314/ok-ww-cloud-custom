@@ -19,6 +19,17 @@
   16:9 校验」；`画面分辨率` 下拉可选 1600x900 / 1920x1080 / 1280x720，启动时写回
   `browser.resolution`。新增 13 项单测，未做实机验证（按约定由用户确认）。
 
+- 工作区新增（**尚未发布版本/成品包**）：**自动打本配队规划（第一阶段：手动配队）**。
+  新增「自动打本配队」页：勾选角色与共鸣链（漂泊者四形态分开）、给指定位置挑三个人，
+  按内置标准队排三个玩法的配队并显示每队来源/分数/警告，存盘格式与 coco 一致
+  （`configs/endgame_roster.json`、`configs/EndgameTab.json`）。这一阶段**不注册打本任务、
+  不改战斗逻辑、不引入 coco 的工坊轴/角色库/变体底座**：缺符号全部安全降级，
+  `src/endgame/` 只用内置标准队与自选队。规划层来自 coco-ww v2.0.0（AGPL-3.0，
+  基于 ok-ww v3.8.0），已在移植文件头按 §5(a) 标注来源与修改日期、README 补署名表。
+  新增 93 项单测（coco 原版 88 + 定制适配 5），定制层 854 + 框架 236 全绿。
+  **未做实机验证**：只能确认"配队输出符合预期"，不能据此认定实际打得过；
+  详细依赖/冲突/工作量评估见 `docs/coco-endgame-port-plan.md`。
+
 - v1.9.1：**合入官方 v3.8.22 / v3.8.23 / v3.8.24**，基线从 v3.8.21 升到 **v3.8.24**（ok-script 3.0.19 → 3.0.23、pyappify 1.0.21 → 1.0.28）。v3.8.24 的 4 项修复全部保留：GalGame 点「进入旅程」后确认离开活动首页、未离开最多重试 3 次；副本内刷芬莱克跳过大世界首领传送；培养目标跳过已满足/未显示的技能材料行与周本次数；YOLO 在 `onnxruntime` 缺失时自动回退 OpenVINO 并修正 DirectML 会话/float32 预处理。6 个重叠定制文件逐个融合：config 只取上游新增的 `mirrorchyan_rid` 与版本号（保留我们的 blur_area / 分辨率 / 不落盘截图 / 三合一菜单）；DeviceManager 保留全部投屏/远控字段，吸收上游的 `IS_WINDOWS` 守卫与子会话不覆盖自定义交互类；window.py 保留我们的 Win10 WGC 判定；globals 吸收 yolo fallback；keys/MainWindow 吸收 vk_codes 与 pyappify 禁用判断。上游删掉的 i18n 旧文件移到 `_working_removed_384/`。**工坊离线快照从 54 队 / 82 配置扩到 57 队 / 94 配置**：以 `gangtaiyouxi-alt` 的目录为超集，保留 `yamadafz` 已有 82 个 zip（4 个同名但脚本不同的包不覆盖），新增 12 个配置；所有索引 URL 重写到 `raw.githubusercontent.com`（工坊白名单，联网失败自动回退本地 zip），`WORKSHOP-NOTICES.md` 用上游最全署名（含 CC BY-NC-SA / AGPL 条款）。`tools/download_workshop_cache.py` 已固化为双源合并、可重复运行。定制层 748 项 + 框架 236 项测试通过。**手机投屏依旧未完成**：以上仅代码级改动，未做实机验证。
 - 下载：[夸克网盘](https://pan.quark.cn/s/af01698e3241) · [百度网盘](https://pan.baidu.com/s/1faot6HdV_PhcGAKEdNrohQ?pwd=9r4l)
 

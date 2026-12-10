@@ -223,6 +223,18 @@ RELATIVE_FILES = [
     'src/char/Aemeath.py',
     # 自定义轴（队伍代码/工坊）
     'src/gui/CharacterCodeTab.py',
+    # 自动打本配队（第一阶段）：coco-ww v2.0.0 的规划层 + 手动配队页，
+    # 只做配队计算与存盘，不含打本任务；不改 BaseWWTask/BaseCombatTask/BaseChar。
+    'src/endgame/__init__.py',
+    'src/endgame/axis_catalog.py',
+    'src/endgame/axis_overrides.json',
+    'src/endgame/characters.py',
+    'src/endgame/last_runs.py',
+    'src/endgame/planner.py',
+    'src/endgame/roster.py',
+    'src/endgame/settings.py',
+    'src/endgame/wastes_tokens.py',
+    'src/gui/EndgamePlanTab.py',
     'src/char/CustomCharLoader.py',
     'src/char/CharFactory.py',
 ]
