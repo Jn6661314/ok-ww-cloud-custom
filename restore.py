@@ -258,6 +258,13 @@ RELATIVE_FILES = [
     'src/endgame/tower_run.py',
     'src/endgame/formation.py',
     'src/task/TowerTask.py',
+    # 终焉矩阵 / 冥歌海墟执行层（coco-ww v2.0.0 AGPL-3.0，与深塔同范式）。
+    # 复用已并入底座的 TeamChangedException/代码覆盖表/离线解轴，无 Maa/WSL 依赖。
+    'src/endgame/matrix_run.py',
+    'src/endgame/matrix_buffs.py',
+    'src/endgame/wastes_run.py',
+    'src/task/MatrixTask.py',
+    'src/task/WastesTask.py',
     # 官方 v3.8.28 的 4.0 前瞻兑换码任务 + 定制的码间冷却修复（服务端限流,
     # 三个码连着换只会成功第一个）。redeem_codes 同时被 config.py 导入做注册判断。
     'src/task/RedeemCodeTask.py',

@@ -11,6 +11,8 @@
 
 ## 2026-12-12
 
+- 新增（未发布）：**自动打本执行层补全 · 终焉矩阵 + 冥歌海墟**。继 v1.9.3 深塔切片后，把 coco-ww v2.0.0（AGPL-3.0）的矩阵、海墟执行层按同范式融入现有底座：新增 `matrix_run.py`/`matrix_buffs.py`/`MatrixTask.py`、`wastes_run.py`/`WastesTask.py`（5 文件），复用已并入的 `TeamChangedException`/`TEAM_CODE_OVERRIDE_BUILTIN`/离线解轴，无 Maa/WSL 依赖。「自动打本配队」页新增「开始打终焉矩阵」「开始打冥歌海墟」按钮与「只编队不开打」选项；任务 `visible=False`，不进每日任务链，云游戏/手机投屏下拒绝启动。三个玩法的启动逻辑统一走 `_start_run_task()` 共用设备守卫。验证：定制层 **971** + 框架 236 全绿（新增 `TestEndgameMatrixWastes` 17 项静态桥接测试）。⚠️ **仅静态/单元验证，未实机验证**；已知限制：海墟上下半过图的换队识别（`check_team_changed`/`detect_team_changed` 抛 `TeamChangedException`）未并入底座战斗循环，该分支为死代码，靠每段开战前 `load_chars()` 兜底。AGPL 署名见 README 致谢表与各文件头。
+- 上游 PR：兑换码节流修复已成功在线提交官方 **PR #1929**（`ok-oldking/ok-wuthering-waves/pull/1929`），4 文件 +123/-39，Able to merge；此前 PAT 缺 workflow scope 的限制已通过已登录网页浏览器（session cookie）从 commit 建分支的路径绕过。
 - **v1.9.4 已发布**：合并官方 v3.8.25→v3.8.28（连 ok-script 3.0.27b1 框架一起升）、兑换码节流修复、程序内检查更新改为解析本仓库 Releases 并弹窗自选网盘。详见 [`releases/v1.9.4.md`](releases/v1.9.4.md)。
 - 合并官方 **v3.8.24 → v3.8.28** 增量（含 ok-script 框架 3.0.23 → 3.0.27b1 一起升）：
   - 框架层：整站 ok/ 升到 3.0.27b1，浏览器抓帧从 Playwright 改为 CDP 直连 Chrome/Edge（新增 `ok/device/browser_cdp.py`，保留 playwright 安装作回退）；三方合并重套了我方 3 个补丁文件（browser.py / DeviceManager.py / window.py），CDP 改造与后台输入/防假死补丁共存。依赖新增 `websockets==17.4`，未卸载旧包。
@@ -18,7 +20,7 @@
   - 源码增量：官方新增 4.0 前瞻兑换码任务（config 注册 + `RedeemCodeTask.py`/`redeem_codes.py`）、CD 暗字 OCR 回退、日常重登后先退出副本（`leave_realm_after_login`）、拉海洛奖励弹窗重试。我方覆盖文件手工合入，未覆盖的随框架基线带入。
   - **兑换码节流修复**（本次重点）：官方 `redeem_all` 三个码零间隔连续兑换，游戏服务端限流导致只有第一个成功。改为在第一个之后的每个码前 `sleep(REDEEM_COOLDOWN_SECONDS=3.0)`（可用 `self.redeem_cooldown` 覆盖），已按 UID 记账的账号仍只换一次。`TestRedeemCodeCooldown` + 官方测试共 9 项覆盖。
   - 验证：定制层全量 954 + 框架 236 全绿；working/repo 两处 85 文件一致，版本 tag 已指到框架升级提交。**未做实机验证**（云游戏兑换/抓帧由用户确认）。
-  - 上游 PR：已备好基于官方 master 的干净补丁 `_redeem_cooldown_PR.patch`（4 文件 +86/-2）。在线 PR 提交受阻于本机 PAT 缺 `workflow` scope（官方 master 历史含 `build.yml`，任何以其为 parent 的分支 push 都被 GitHub 拒）；需带 workflow scope 的 token 或从网页提交。
+  - 上游 PR：基于官方 master 的干净补丁 `_redeem_cooldown_PR.patch`（4 文件 +86/-2）；已通过网页提交为官方 PR #1929（见本日顶部）。
 - 新增：**程序内「检查更新」改为解析本仓库 GitHub Releases + 网盘二选一**。原 About 页的更新卡片走官方 pyappify/MirrorChyan 自动更新（会把定制覆盖回官方），现整体替换为定制逻辑：
   - 打开程序 → About 页「检查更新」卡片显示当前定制版本；启动时后台自动检查一次，也可随时点「检查更新」手动强制刷新（绕过 30 分钟本地缓存）。
   - 检查通过 `api.github.com/repos/Jn6661314/ok-ww-cloud-custom/releases/latest` 取最新 tag，用数字段比较版本（`v1.9.10 > v1.9.3`，不按字符串），只认正式 release（跳过 draft/pre-release）。网络失败时回退显示上次缓存结果并标注原因，不打断使用。

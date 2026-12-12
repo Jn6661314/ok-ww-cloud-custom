@@ -666,9 +666,11 @@ config = {
         ["src.task.EnhanceEchoTask", "EnhanceEchoTask"],
         ["src.task.ChangeEchoTask", "ChangeEchoTask"],
         ["src.task.GardenTask", "GardenTask"],
-        # 自动打本执行层（深塔垂直切片）：visible=False, 不在任务页列出,
-        # 只从「自动打本配队」页的「开始打深塔」按钮启动; 不进每日任务链。
+        # 自动打本执行层（深塔/终焉矩阵/冥歌海墟）：visible=False, 不在任务页列出,
+        # 只从「自动打本配队」页的对应按钮启动; 不进每日任务链。
         ["src.task.TowerTask", "TowerTask"],
+        ["src.task.MatrixTask", "MatrixTask"],
+        ["src.task.WastesTask", "WastesTask"],
         # ["src.task.DiagnosisTask", "DiagnosisTask"],
     ], 'trigger_tasks': [
         ["src.task.AutoCombatTask", "AutoCombatTask"],

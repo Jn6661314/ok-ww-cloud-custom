@@ -2,8 +2,8 @@
 
 角色池、命座、每个位置用谁都存在 configs/endgame_roster.json 与 configs/EndgameTab.json，
 与 coco 的存盘格式一致。候选轴来自内置标准队、随包的 coco 工坊离线种子与手动指定队。
-第一阶段只规划；现接入深塔执行层（从「开始打深塔」按钮启动，默认不进每日任务链）。
-工坊轴从随包种子离线解包，不联网；矩阵/海墟执行层尚未接入。
+第一阶段只规划；现接入深塔/终焉矩阵/冥歌海墟三个执行层（从各自按钮启动，默认不进每日任务链）。
+工坊轴从随包种子离线解包，不联网。
 """
 # 来源: wk321425/coco-ww v2.0.0 (AGPL-3.0); 移植修改: ok-ww-cloud-custom, 2026-12-10
 import json
@@ -75,7 +75,7 @@ class EndgamePlanTab(CustomTab):
         header.addWidget(self.save_button)
         header.addWidget(self.calculate_button)
         self.addLayout(header)
-        self.add_widget(QLabel('先在上方勾角色、算配队并保存，再从下方启动深塔。矩阵/海墟执行层尚未接入。'))
+        self.add_widget(QLabel('先在上方勾角色、算配队并保存，再从下方启动深塔/矩阵/海墟。'))
 
         self.roster_table = QTableWidget(0, 3)
         self.roster_table.setHorizontalHeaderLabels(['角色', '使用', '共鸣链'])
@@ -129,12 +129,40 @@ class EndgamePlanTab(CustomTab):
             '执行层只支持本地 PC 客户端（需 16:9、≥1280×720），云游戏/手机投屏请勿启动。'
         ))
 
+        # 终焉矩阵执行层入口（来源 coco-ww v2.0.0 AGPL-3.0）
+        matrix_layout = QHBoxLayout()
+        self.matrix_rehearsal = QCheckBox('只编队不开打')
+        self.matrix_button = Button('开始打终焉矩阵', icon='play', variant='primary')
+        matrix_layout.addWidget(self.matrix_rehearsal)
+        matrix_layout.addStretch(1)
+        matrix_layout.addWidget(self.matrix_button)
+        self.add_card('打本 · 终焉矩阵', matrix_layout)
+        self.add_widget(QLabel(
+            '矩阵一队队挑人、选增幅回路、开打、看结算，打到疲劳用完。首次建议勾「只编队不开打」。'
+            '只支持本地 PC 客户端（16:9、≥1280×720），云游戏/手机投屏请勿启动。'
+        ))
+
+        # 冥歌海墟执行层入口（来源 coco-ww v2.0.0 AGPL-3.0）
+        wastes_layout = QHBoxLayout()
+        self.wastes_rehearsal = QCheckBox('只编队不开打')
+        self.wastes_button = Button('开始打冥歌海墟', icon='play', variant='primary')
+        wastes_layout.addWidget(self.wastes_rehearsal)
+        wastes_layout.addStretch(1)
+        wastes_layout.addWidget(self.wastes_button)
+        self.add_card('打本 · 冥歌海墟', wastes_layout)
+        self.add_widget(QLabel(
+            '海墟一层层进海域详情，给上下半编队、切模态、换信物、开打、看结算。首次建议勾「只编队不开打」。'
+            '只支持本地 PC 客户端（16:9、≥1280×720），云游戏/手机投屏请勿启动。上下半换队识别未实机验证。'
+        ))
+
         self.reload_button.clicked.connect(self.reload_all)
         self.save_button.clicked.connect(self.save_all)
         self.calculate_button.clicked.connect(self.calculate)
         self.add_team_button.clicked.connect(self.set_manual_team)
         self.clear_team_button.clicked.connect(self.clear_manual_team)
         self.tower_button.clicked.connect(self.start_tower)
+        self.matrix_button.clicked.connect(self.start_matrix)
+        self.wastes_button.clicked.connect(self.start_wastes)
         self.slot_combo.currentTextChanged.connect(self.show_slot_team)
         self.reload_all()
 
@@ -285,35 +313,39 @@ class EndgamePlanTab(CustomTab):
             lines.append('')
         self.result.setPlainText('\n'.join(lines))
 
-    # ---------- 打本执行层（深塔） ----------
-    def start_tower(self):
-        """从 executor 取 TowerTask 实例启动。配队数据由任务自己读磁盘。
+    # ---------- 打本执行层（深塔 / 矩阵 / 海墟） ----------
+    def _guard_pc_only(self, label):
+        """云游戏/手机投屏下拒绝启动，避免在错误设备上按 PC 相对坐标点出事故。"""
+        from ok import og
+        device_manager = getattr(og, 'device_manager', None)
+        if device_manager is None:
+            return
+        for flag in ('stream_window_mode', 'phone_mirror_mode', 'phone_mirror_engine_mode'):
+            if getattr(device_manager, flag, False):
+                raise RuntimeError(f'{label}执行层只支持本地 PC 客户端，请先切回 PC 设备')
+        try:
+            preferred = device_manager.get_preferred_device() or {}
+            if str(preferred.get('device', '')).lower() == 'browser':
+                raise RuntimeError(f'{label}执行层不支持云游戏，请切到本地 PC 客户端')
+        except AttributeError:
+            pass
 
-        执行层本身会检查设备(仅本地 PC), 云游戏/投屏下不启动, 避免把任务挂到错的设备上。
-        """
+    def _start_run_task(self, module_name, class_name, label, rehearsal_checkbox):
+        """从 executor 取打本 Task 实例启动。配队数据由任务自己读磁盘。"""
         from ok import og
         from ok.ui.qt.kit.feedback import show_toast
         try:
-            from src.task.TowerTask import TowerTask
+            import importlib
+            module = importlib.import_module(module_name)
+            task_class = getattr(module, class_name)
             executor = self.executor or getattr(og, 'executor', None)
             if executor is None:
                 raise RuntimeError('任务执行器还没准备好，请重启 ok-ww 再试')
-            task = executor.get_task_by_class(TowerTask)
+            task = executor.get_task_by_class(task_class)
             if task is None:
-                raise RuntimeError('自动深塔任务未注册，请重启 ok-ww 再试')
-            # 云游戏/手机投屏下直接拒绝，避免在错误设备上按相对坐标点出事故。
-            device_manager = getattr(og, 'device_manager', None)
-            if device_manager is not None:
-                for flag in ('stream_window_mode', 'phone_mirror_mode', 'phone_mirror_engine_mode'):
-                    if getattr(device_manager, flag, False):
-                        raise RuntimeError('深塔执行层只支持本地 PC 客户端，请先切回 PC 设备')
-                try:
-                    preferred = device_manager.get_preferred_device() or {}
-                    if str(preferred.get('device', '')).lower() == 'browser':
-                        raise RuntimeError('深塔执行层不支持云游戏，请切到本地 PC 客户端')
-                except AttributeError:
-                    pass
-            task.config[TowerTask.CONFIG_REHEARSAL] = self.tower_rehearsal.isChecked()
+                raise RuntimeError(f'自动{label}任务未注册，请重启 ok-ww 再试')
+            self._guard_pc_only(label)
+            task.config[task_class.CONFIG_REHEARSAL] = rehearsal_checkbox.isChecked()
             # 先保存，确保任务读到的是刚算出来的配队。
             self.save_all()
             from ok.ui.qt.tasks.tasks_page import start_task, stop_task, task_active
@@ -322,5 +354,14 @@ class EndgamePlanTab(CustomTab):
             else:
                 start_task(task, self)
         except Exception as error:  # noqa: BLE001 界面层显示确切错误，不吞
-            logger.error(f'自动深塔启动失败: {error}', exc_info=True)
-            show_toast(self.window(), str(error), title='深塔启动失败', tone='danger')
+            logger.error(f'自动{label}启动失败: {error}', exc_info=True)
+            show_toast(self.window(), str(error), title=f'{label}启动失败', tone='danger')
+
+    def start_tower(self):
+        self._start_run_task('src.task.TowerTask', 'TowerTask', '深塔', self.tower_rehearsal)
+
+    def start_matrix(self):
+        self._start_run_task('src.task.MatrixTask', 'MatrixTask', '终焉矩阵', self.matrix_rehearsal)
+
+    def start_wastes(self):
+        self._start_run_task('src.task.WastesTask', 'WastesTask', '冥歌海墟', self.wastes_rehearsal)
