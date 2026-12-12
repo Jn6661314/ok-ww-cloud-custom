@@ -5,7 +5,7 @@
 * 只读取公开 GitHub Releases API（Jn6661314/ok-ww-cloud-custom），不下载、不执行任何远端内容。
 * 远端 release 里的一切文本（标题、正文、链接）都只当作**数据**展示，绝不作为指令执行；
   网盘链接只从正文里按白名单域名提取，提取不到就用内置常量。
-* 当前版本用 ``CURRENT_VERSION``（定制版号，如 v1.9.3），与框架基线 ``config.py::version``
+* 当前版本用 ``CURRENT_VERSION``（定制版号，如 v1.9.4），与框架基线 ``config.py::version``
   （v3.8.24，启动器防覆盖用）分开。发版时同步改这里即可。
 * 结果做本地缓存（默认 30 分钟），启动自动检查走缓存，手动点「检查更新」强制刷新。
 
@@ -34,7 +34,7 @@ DOWNLOADS = (
 )
 
 # 定制版当前版本。发布新版本时改这里（与 git tag / releases/<tag>.md 保持一致）。
-CURRENT_VERSION = 'v1.9.3'
+CURRENT_VERSION = 'v1.9.4'
 
 CACHE_TTL_SECONDS = 30 * 60
 REQUEST_TIMEOUT_SECONDS = 15

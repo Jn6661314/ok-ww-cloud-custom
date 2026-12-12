@@ -28,6 +28,7 @@ RELEASES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 
 # git tag -> (release 标题, 目标 commit)
 PLAN = [
+    ('v1.9.4', 'v1.9.4 · 合入官方 v3.8.25-v3.8.28 + ok-script 3.0.27b1 CDP 抓帧 + 兑换码节流 + 程序内检查更新改为本仓库 Releases（未实机验证） / Upstream v3.8.25-v3.8.28, ok-script 3.0.27b1 with CDP capture, redemption cooldown and in-app update check from our own Releases (no in-game test)', 'HEAD'),
     ('v1.9.3', 'v1.9.3 · 深塔执行层垂直切片 + 减特征四层开关搬进 UI + 云游戏设置并入设置菜单并可搜索（未实机验证） / Deep-tower executor slice, UI switches for feature-reduction layers and searchable cloud settings (no in-game test)', 'HEAD'),
     ('v1.9.2', 'v1.9.2 · 云游戏兼容模式 + 自动打本配队规划 + coco 工坊 31 队（未注册打本任务、未实机验证） / Cloud compat mode, endgame team planning and coco workshop seed (no dungeon tasks, no in-game test)', 'HEAD'),
     ('v1.9.1', 'v1.9.1 · 合入官方 v3.8.24 + 工坊离线快照扩到 57 队/94 配置（手机投屏仍未完成） / Rebase onto v3.8.24 and expand offline workshop to 57 teams/94 codes (phone mirroring still incomplete)', 'HEAD'),
@@ -108,6 +109,9 @@ PLAN = [
 # tag -> [(本地文件, 附件显示名)]; 只在发布时上传, 同名附件已存在会先删后传(幂等)。
 # 路径相对仓库根目录, 允许 ../ 指到仓库外(成品包不放进 git)。
 ASSETS = {
+    'v1.9.4': [
+        ('../_pkg/ok-ww-custom-v1.9.4-full.7z', 'ok-ww-custom-v1.9.4-full.7z'),
+    ],
     'v1.9.3': [
         ('../_pkg/ok-ww-custom-v1.9.3-full.7z', 'ok-ww-custom-v1.9.3-full.7z'),
     ],

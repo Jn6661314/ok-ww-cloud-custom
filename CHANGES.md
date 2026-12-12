@@ -11,6 +11,7 @@
 
 ## 2026-12-12
 
+- **v1.9.4 已发布**：合并官方 v3.8.25→v3.8.28（连 ok-script 3.0.27b1 框架一起升）、兑换码节流修复、程序内检查更新改为解析本仓库 Releases 并弹窗自选网盘。详见 [`releases/v1.9.4.md`](releases/v1.9.4.md)。
 - 合并官方 **v3.8.24 → v3.8.28** 增量（含 ok-script 框架 3.0.23 → 3.0.27b1 一起升）：
   - 框架层：整站 ok/ 升到 3.0.27b1，浏览器抓帧从 Playwright 改为 CDP 直连 Chrome/Edge（新增 `ok/device/browser_cdp.py`，保留 playwright 安装作回退）；三方合并重套了我方 3 个补丁文件（browser.py / DeviceManager.py / window.py），CDP 改造与后台输入/防假死补丁共存。依赖新增 `websockets==17.4`，未卸载旧包。
   - `src/cloud_browser.py` 的 CDP 适配：CDP 没有 `storage_state()`/`reload()`、`goto()` 不接受 `wait_until`——改为用 `Network.getAllCookies` + `evaluate` 组 Playwright 兼容快照、用 `goto(page.url)` 代替 reload、去掉 `wait_until`。`TestCloudBrowserCDP` 6 项覆盖。
