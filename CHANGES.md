@@ -11,7 +11,8 @@
 
 ## 2026-12-12
 
-- 新增（未发布）：**自动打本执行层补全 · 终焉矩阵 + 冥歌海墟**。继 v1.9.3 深塔切片后，把 coco-ww v2.0.0（AGPL-3.0）的矩阵、海墟执行层按同范式融入现有底座：新增 `matrix_run.py`/`matrix_buffs.py`/`MatrixTask.py`、`wastes_run.py`/`WastesTask.py`（5 文件），复用已并入的 `TeamChangedException`/`TEAM_CODE_OVERRIDE_BUILTIN`/离线解轴，无 Maa/WSL 依赖。「自动打本配队」页新增「开始打终焉矩阵」「开始打冥歌海墟」按钮与「只编队不开打」选项；任务 `visible=False`，不进每日任务链，云游戏/手机投屏下拒绝启动。三个玩法的启动逻辑统一走 `_start_run_task()` 共用设备守卫。验证：定制层 **971** + 框架 236 全绿（新增 `TestEndgameMatrixWastes` 17 项静态桥接测试）。⚠️ **仅静态/单元验证，未实机验证**；已知限制：海墟上下半过图的换队识别（`check_team_changed`/`detect_team_changed` 抛 `TeamChangedException`）未并入底座战斗循环，该分支为死代码，靠每段开战前 `load_chars()` 兜底。AGPL 署名见 README 致谢表与各文件头。
+- **v1.9.5 已发布**：接上终焉矩阵 + 冥歌海墟执行层（见下方条目）。详见 [`releases/v1.9.5.md`](releases/v1.9.5.md)。
+- 自动打本执行层补全 · 终焉矩阵 + 冥歌海墟（已在 v1.9.5 发布）：继 v1.9.3 深塔切片后，把 coco-ww v2.0.0（AGPL-3.0）的矩阵、海墟执行层按同范式融入现有底座：新增 `matrix_run.py`/`matrix_buffs.py`/`MatrixTask.py`、`wastes_run.py`/`WastesTask.py`（5 文件），复用已并入的 `TeamChangedException`/`TEAM_CODE_OVERRIDE_BUILTIN`/离线解轴，无 Maa/WSL 依赖。「自动打本配队」页新增「开始打终焉矩阵」「开始打冥歌海墟」按钮与「只编队不开打」选项；任务 `visible=False`，不进每日任务链，云游戏/手机投屏下拒绝启动。三个玩法的启动逻辑统一走 `_start_run_task()` 共用设备守卫。验证：定制层 **973** + 框架 236 全绿（新增 `TestEndgameMatrixWastes` 19 项静态桥接测试，含 GUI 接线校验）。⚠️ **仅静态/单元验证，未实机验证**；已知限制：海墟上下半过图的换队识别（`check_team_changed`/`detect_team_changed` 抛 `TeamChangedException`）未并入底座战斗循环，该分支为死代码，靠每段开战前 `load_chars()` 兜底。AGPL 署名见 README 致谢表与各文件头。
 - 上游 PR：兑换码节流修复已成功在线提交官方 **PR #1929**（`ok-oldking/ok-wuthering-waves/pull/1929`），4 文件 +123/-39，Able to merge；此前 PAT 缺 workflow scope 的限制已通过已登录网页浏览器（session cookie）从 commit 建分支的路径绕过。
 - **v1.9.4 已发布**：合并官方 v3.8.25→v3.8.28（连 ok-script 3.0.27b1 框架一起升）、兑换码节流修复、程序内检查更新改为解析本仓库 Releases 并弹窗自选网盘。详见 [`releases/v1.9.4.md`](releases/v1.9.4.md)。
 - 合并官方 **v3.8.24 → v3.8.28** 增量（含 ok-script 框架 3.0.23 → 3.0.27b1 一起升）：
