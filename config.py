@@ -9,6 +9,7 @@ from src.phone_mirror import ANDROID_MIRROR_APK_URL, open_android_mirror_apk
 from src.phone_mirror_config import (MODE_DESKTOP, MODE_ENGINE,
                                      migrate_phone_mirror_config)
 from src.task.process_feature import process_feature
+from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
 version = "v3.8.24"
@@ -589,7 +590,9 @@ config = {
         # 1600x900 同样是官方 supported_resolution 列明的 16:9 档位, 不闪退且识别照常
         # (模板按帧宽高等比缩放)。确需 1080p 的 Win11 用户可自行改回 (1920, 1080)。
         'resolution': (1600, 900),
-        'channels': ['msedge', 'chrome', 'chromium'],
+        # Chrome first: Edge ships with Windows, so listing it first never picks the
+        # Chrome a user installed on purpose. Edge stays as the fallback.
+        'channels': ['chrome', 'msedge', 'chromium'],
         'capture': 'webrtc',
         # Keep SDR video in the compositor; direct video overlays clip WGC colors on HDR displays.
         'args': ['--webrtc-ip-handling-policy=default', '--force-color-profile=srgb',
@@ -647,6 +650,8 @@ config = {
         # MuMu 专用入口 src/task/AndroidDailyTask.py 保留给"想显式确认设备"的用户,
         # 默认不注册, 避免任务列表里出现两个每日任务。
         ["src.task.DailyTask", "DailyTask"],
+        # 4.0 前瞻兑换码：仅在兑换码有效期内显示，过期后自动从菜单移除。
+        *([["src.task.RedeemCodeTask", "RedeemCodeTask"]] if codes_active() else []),
         ["src.task.GalGameTask", "GalGameTask"],
         ["src.task.RahaiBlocksTask", "RahaiBlocksTask"],
         ["src.task.FarmEchoTask", "FarmEchoTask"],

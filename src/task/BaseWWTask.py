@@ -2417,6 +2417,22 @@ class BaseWWTask(BaseTask):
             return 'zh_TW'
         return 'unknown_lang'
 
+    def redeem_codes_once(self, claim_mail=False):
+        """Redeem the hard-coded livestream codes once per account (UID) while they are valid."""
+        from src.task.redeem_codes import codes_active
+        if not codes_active():
+            return False
+        from src.task.RedeemCodeTask import RedeemCodeTask
+        redeem_task = self.get_task_by_class(RedeemCodeTask)
+        return redeem_task.redeem_if_needed(claim_mail) if redeem_task else False
+
+    def claim_mail(self):
+        self.info_set('current task', 'claim mail')
+        self.back(after_sleep=1.5)
+        self.click(0.64, 0.95, after_sleep=1)
+        self.click(0.14, 0.9, after_sleep=1)
+        self.ensure_main(time_out=10)
+
     def open_esc_menu(self):
         if self.touch.is_touch:
             # 安卓端返回/打开菜单是同一个按钮(KEYCODE_BACK); PC 的 Alt+点击在触屏上无效。
@@ -2929,6 +2945,9 @@ def calculate_angle_clockwise(box1, box2):
 
 lower_white = np.array([244, 244, 244], dtype=np.uint8)
 lower_white_none_inclusive = np.array([240, 240, 240], dtype=np.uint8)
+# 技能图标冷却时整体压暗, CD 数字从纯白降到约 137 灰度(半透明白)。
+# 近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用而空按。
+lower_dim_text = np.array([120, 120, 120], dtype=np.uint8)
 upper_white = np.array([255, 255, 255], dtype=np.uint8)
 black = np.array([0, 0, 0], dtype=np.uint8)
 
@@ -2945,6 +2964,16 @@ def isolate_white_text_to_black(cv_image):
     match_mask = cv2.inRange(cv_image, black, lower_white_none_inclusive)
     output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
 
+    return output_image
+
+
+def isolate_dim_text_to_black(cv_image):
+    """CD 数字被冷却压暗后的低阈值二值化(>120 视为文字)。
+
+    只在近白阈值一个数字都读不到时使用, 避免把普通暗背景误判成文字。
+    """
+    match_mask = cv2.inRange(cv_image, black, lower_dim_text)
+    output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
     return output_image
 
 

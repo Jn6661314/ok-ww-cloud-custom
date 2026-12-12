@@ -263,6 +263,30 @@ class DeviceManager:
                 capture_method.close()
             except Exception as e:
                 logger.error(f'capture method close failed: {e}')
+        self.end_child_session()
+
+    def mark_child_session_started(self):
+        """Record that this app signed in the child session, so it signs it out again on exit."""
+        self._child_session_started = True
+
+    def end_child_session(self):
+        """Sign out on exit the child session this app started.
+
+        Windows gives each user one child session, shared with other apps such as OK-Manager:
+        a session this app never started belongs to someone else and is left running.
+        """
+        if not self.child_session_config or getattr(self, '_child_session_ended', False):
+            return
+        self._child_session_ended = True
+        if not getattr(self, '_child_session_started', False):
+            logger.info('child session was not started by this app; leaving it signed in')
+            return
+        try:
+            from ok.child_session import host
+            logger.info('signing out the child session')
+            host.sign_out_child_session(self.child_session_client())
+        except Exception as e:
+            logger.error(f'child session sign-out failed: {e}')
 
     def select_hwnd(self, exe, hwnd):
         self.config['selected_exe'] = exe
@@ -1083,7 +1107,7 @@ class DeviceManager:
 
     def child_session_client(self):
         """v3.8.18 框架要的 agent client; 只有当真用了子会话时才会创建。"""
-        if self._child_session_client is None:
+        if getattr(self, '_child_session_client', None) is None:
             from ok.child_session.client import AgentClient
             from ok.child_session.host import project_dir
             self._child_session_client = AgentClient(project_dir())
@@ -1369,6 +1393,30 @@ class DeviceManager:
 
     def start(self):
         self.handler.post(self.do_start, remove_existing=True, skip_if_running=True)
+
+    def _sync_start(self, timeout=10.0):
+        handler = getattr(self, 'handler', None)
+        if handler is None or getattr(handler, 'thread', None) is threading.current_thread():
+            self.do_start()
+            return
+        done = threading.Event()
+
+        def _run():
+            try:
+                self.do_start()
+            finally:
+                done.set()
+
+        if not handler.post(_run):
+            self.do_start()
+            return
+        deadline = time.monotonic() + timeout
+        while not done.is_set() and not self.exit_event.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                logger.warning('_sync_start timed out waiting for do_start')
+                break
+            done.wait(timeout=min(0.1, remaining))
 
     def get_local_overlay_source(self):
         """Return the local Win32 capture window for overlay attachment, or None."""
@@ -1773,6 +1821,8 @@ class DeviceManager:
             if 'interaction' in win_config:
                 self.set_interaction(win_config['interaction'])
 
+            self._sync_start()
+
             if 'resolution' in win_config:
                 resolution = win_config['resolution']
                 if getattr(self, 'hwnd_window', None):
@@ -1891,6 +1941,8 @@ class DeviceManager:
                 self.set_capture('windows')
             if 'interaction' in win_config:
                 self.set_interaction(win_config['interaction'])
+
+            self._sync_start()
                 
             if 'resolution' in win_config:
                 resolution = win_config['resolution']

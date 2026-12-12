@@ -298,13 +298,61 @@ def _run(capture, coroutine):
     return runner(coroutine)
 
 
+def _is_cdp_context(context) -> bool:
+    """ok-script 3.0.27+ drives the browser over CDP instead of Playwright."""
+    return context is not None and not hasattr(context, 'storage_state')
+
+
+async def _save_cdp_state(page, path: Path) -> None:
+    """Build a Playwright-compatible storage_state from CDP (no storage_state() API)."""
+    state = {'cookies': [], 'origins': []}
+    session = getattr(page, '_session', None)
+    if session is not None and hasattr(session, 'send'):
+        try:
+            raw = await session.send('Network.getAllCookies')
+            for c in raw.get('cookies', []):
+                # CDP uses sameParty/sourcePort where Playwright uses sameSite (title case).
+                same_site = c.get('sameSite', '')
+                state['cookies'].append({
+                    'name': c.get('name', ''),
+                    'value': c.get('value', ''),
+                    'domain': c.get('domain', ''),
+                    'path': c.get('path', '/'),
+                    'expires': c.get('expires', -1),
+                    'httpOnly': bool(c.get('httpOnly', False)),
+                    'secure': bool(c.get('secure', False)),
+                    'sameSite': same_site[:1].upper() + same_site[1:] if same_site else 'Lax',
+                })
+        except Exception as error:  # pragma: no cover - depends on live browser
+            print(f'cloud_browser: CDP cookies read failed: {error}', file=sys.stderr)
+    try:
+        origins = await page.evaluate("""() => {
+            const out = [];
+            try {
+                out.push({origin: location.origin,
+                          localStorage: Object.keys(localStorage).map(k => ({name: k, value: localStorage.getItem(k)}))});
+            } catch (e) {}
+            return out;
+        }""")
+        state['origins'] = origins or []
+    except Exception:  # pragma: no cover - depends on live browser
+        pass
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
+
+
 async def _save_async(capture, path: Path) -> bool:
     context = getattr(capture, 'browser', None)
     if context is None:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        await context.storage_state(path=str(path))
+        if _is_cdp_context(context):
+            page = getattr(capture, 'page', None)
+            if page is None:
+                return False
+            await _save_cdp_state(page, path)
+        else:
+            await context.storage_state(path=str(path))
         return path.exists()
     except Exception as error:  # pragma: no cover - depends on live browser
         print(f'cloud_browser: failed to save storage state: {error}', file=sys.stderr)
@@ -315,7 +363,11 @@ async def _reload_async(capture) -> bool:
     page = getattr(capture, 'page', None)
     if page is None:
         return False
-    await page.reload()
+    if hasattr(page, 'reload'):
+        await page.reload()
+    else:
+        # CDP Page has no reload(); navigate to the current URL instead.
+        await page.goto(page.url, timeout=30000)
     return True
 
 
@@ -328,11 +380,18 @@ async def _restart_async(capture) -> bool:
     url = capture_config.get('url') if isinstance(capture_config, dict) else None
     if url:
         try:
-            await page.goto(url, wait_until='domcontentloaded', timeout=30000)
+            if hasattr(page, 'goto') and not hasattr(page, 'reload'):
+                # CDP Page.goto takes no wait_until argument.
+                await page.goto(url, timeout=30000)
+            else:
+                await page.goto(url, wait_until='domcontentloaded', timeout=30000)
             return True
         except Exception:
             pass
-    await page.reload()
+    if hasattr(page, 'reload'):
+        await page.reload()
+    else:
+        await page.goto(page.url, timeout=30000)
     return True
 
 

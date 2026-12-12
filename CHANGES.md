@@ -11,7 +11,20 @@
 
 ## 2026-12-12
 
-- v1.9.3：**深塔执行层垂直切片 + 减特征四层开关搬进 UI + 云游戏设置并入设置菜单并可搜索**。以上四项的详细说明见 `releases/v1.9.3.md` 与下方各条。定制层 901 + 框架 236 全绿，未做实机验证。
+- 合并官方 **v3.8.24 → v3.8.28** 增量（含 ok-script 框架 3.0.23 → 3.0.27b1 一起升）：
+  - 框架层：整站 ok/ 升到 3.0.27b1，浏览器抓帧从 Playwright 改为 CDP 直连 Chrome/Edge（新增 `ok/device/browser_cdp.py`，保留 playwright 安装作回退）；三方合并重套了我方 3 个补丁文件（browser.py / DeviceManager.py / window.py），CDP 改造与后台输入/防假死补丁共存。依赖新增 `websockets==17.4`，未卸载旧包。
+  - `src/cloud_browser.py` 的 CDP 适配：CDP 没有 `storage_state()`/`reload()`、`goto()` 不接受 `wait_until`——改为用 `Network.getAllCookies` + `evaluate` 组 Playwright 兼容快照、用 `goto(page.url)` 代替 reload、去掉 `wait_until`。`TestCloudBrowserCDP` 6 项覆盖。
+  - 源码增量：官方新增 4.0 前瞻兑换码任务（config 注册 + `RedeemCodeTask.py`/`redeem_codes.py`）、CD 暗字 OCR 回退、日常重登后先退出副本（`leave_realm_after_login`）、拉海洛奖励弹窗重试。我方覆盖文件手工合入，未覆盖的随框架基线带入。
+  - **兑换码节流修复**（本次重点）：官方 `redeem_all` 三个码零间隔连续兑换，游戏服务端限流导致只有第一个成功。改为在第一个之后的每个码前 `sleep(REDEEM_COOLDOWN_SECONDS=3.0)`（可用 `self.redeem_cooldown` 覆盖），已按 UID 记账的账号仍只换一次。`TestRedeemCodeCooldown` + 官方测试共 9 项覆盖。
+  - 验证：定制层全量 954 + 框架 236 全绿；working/repo 两处 85 文件一致，版本 tag 已指到框架升级提交。**未做实机验证**（云游戏兑换/抓帧由用户确认）。
+  - 上游 PR：已备好基于官方 master 的干净补丁 `_redeem_cooldown_PR.patch`（4 文件 +86/-2）。在线 PR 提交受阻于本机 PAT 缺 `workflow` scope（官方 master 历史含 `build.yml`，任何以其为 parent 的分支 push 都被 GitHub 拒）；需带 workflow scope 的 token 或从网页提交。
+- 新增：**程序内「检查更新」改为解析本仓库 GitHub Releases + 网盘二选一**。原 About 页的更新卡片走官方 pyappify/MirrorChyan 自动更新（会把定制覆盖回官方），现整体替换为定制逻辑：
+  - 打开程序 → About 页「检查更新」卡片显示当前定制版本；启动时后台自动检查一次，也可随时点「检查更新」手动强制刷新（绕过 30 分钟本地缓存）。
+  - 检查通过 `api.github.com/repos/Jn6661314/ok-ww-cloud-custom/releases/latest` 取最新 tag，用数字段比较版本（`v1.9.10 > v1.9.3`，不按字符串），只认正式 release（跳过 draft/pre-release）。网络失败时回退显示上次缓存结果并标注原因，不打断使用。
+  - 发现新版本时 About 导航显示红点并弹 toast；点「前往下载」弹出**夸克网盘 / 百度网盘**二选一，点击即在浏览器打开对应链接，由用户自行下载安装（**不自动下载、不自动覆盖文件**）。
+  - 下载链接优先从 release 正文按白名单域名（pan.quark.cn / pan.baidu.com）提取，取不到用内置长期分享链接；远端 release 的标题/正文/链接一律只作数据显示，不作为指令执行。
+  - 新增 `src/update_check.py`（纯逻辑，可单测）+ `src/gui/CustomUpdateCard.py` + 覆盖 `ok/ui/qt/about/AboutTab.py`；对外信号/方法名与原 UpdateCard 一致，MainWindow 无需改动。版本基准用独立的 `CURRENT_VERSION`（与启动器防覆盖用的框架 v3.8.24 分开），发版时同步更新。
+  - 验证：`TestUpdateCheck` 22 项 + `TestCustomUpdateCard` 11 项 + 定制层全量 934 + 框架 236 全绿；端到端实例化 AboutTab 确认信号/按钮/布局正常。**未做实机网络点击验证**（由用户确认）。
 - 下载：[夸克网盘](https://pan.quark.cn/s/af01698e3241) · [百度网盘](https://pan.baidu.com/s/1faot6HdV_PhcGAKEdNrohQ?pwd=9r4l)
 
 - v1.9.3 新增：**自动打本执行层 · 逆境深塔垂直切片**（方案②，融入现有底座）。

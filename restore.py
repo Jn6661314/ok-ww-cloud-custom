@@ -132,6 +132,9 @@ RELATIVE_FILES = [
     # 三合一菜单：ConfigOption 的显示名与内部配置名分离（内部名仍是文件名）
     'ok/util/config.py',
     'ok/ui/qt/MainWindow.py',
+    # About 页「检查更新」替换：官方走 pyappify/MirrorChyan 自动更新,
+    # 定制改为解析本仓库 GitHub Releases + 弹窗选夸克/百度网盘自行下载。
+    'ok/ui/qt/about/AboutTab.py',
     'ok/ui/qt/settings/config_section.py',
     # 设置菜单搜索栏：按分区名/说明/键名过滤；云游戏设置并回本菜单后可被搜到
     'ok/ui/qt/settings/settings_page.py',
@@ -255,6 +258,13 @@ RELATIVE_FILES = [
     'src/endgame/tower_run.py',
     'src/endgame/formation.py',
     'src/task/TowerTask.py',
+    # 官方 v3.8.28 的 4.0 前瞻兑换码任务 + 定制的码间冷却修复（服务端限流,
+    # 三个码连着换只会成功第一个）。redeem_codes 同时被 config.py 导入做注册判断。
+    'src/task/RedeemCodeTask.py',
+    'src/task/redeem_codes.py',
+    # 定制自动更新检查：GitHub Releases 解析/版本比较/网盘链接 + About 页卡片。
+    'src/update_check.py',
+    'src/gui/CustomUpdateCard.py',
 ]
 
 

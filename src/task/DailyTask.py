@@ -3,6 +3,7 @@ import time
 
 
 from ok import Logger, TaskDisabledException
+from src.Labels import Labels
 from src.task.CultivationTask import CultivationTask
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.ForgeryTask import ForgeryTask
@@ -105,6 +106,8 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         WWOneTimeTask.run(self)
         self.logged_in = False
         self.ensure_main(time_out=180)
+        self.leave_realm_after_login()
+        self.redeem_codes_once()
 
         used_stamina, daily_reward_ready = self.open_daily()
         points_unknown = getattr(self, '_daily_points_unknown', False)
@@ -244,6 +247,27 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                     )
                 )
         return True
+
+    def leave_realm_after_login(self, time_out=20):
+        """重登后若角色仍在副本内, 先退出副本再打开日常界面。
+
+        ensure_main() 在游戏加载时按 Esc, 若此时在副本内会弹出"是否离开"对话框,
+        且队伍 HUD 还显示着导致 is_main() 误判为大世界。这里主动确认退出。
+        """
+
+        def in_open_world():
+            if self.in_world():
+                return True
+            if self.in_realm():
+                self.log_info('Daily Task started inside a realm, leaving it first')
+                self.esc_world_confirm()
+            elif self.find_one([Labels.confirm_btn_hcenter_vcenter, Labels.confirm_btn_highlight_hcenter_vcenter]):
+                self.log_info('a dialog covers the HUD after login, closing it')
+                self.back(after_sleep=2)
+            return False
+
+        if not self.wait_until(in_open_world, time_out=time_out, raise_if_not_found=False) and not self.in_world():
+            self.log_info('world icon not found after login, continuing')
 
     def run_additional_tasks(self):
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []

@@ -18,6 +18,7 @@ from ok.task.exceptions import CaptureBusyException, CaptureException
 from ok.util.logger import Logger
 from ok.util.window import DWMWA_EXTENDED_FRAME_BOUNDS, windows_graphics_available, find_hwnd
 
+from ok.device import browser_cdp
 from ok.device.capture_methods.base import BaseCaptureMethod
 from ok.device.capture_methods.browser_webrtc import (
     PEER_CONNECTION_REGISTRY_JS,
@@ -32,7 +33,7 @@ from ok.device.capture_methods.windows_graphics import WindowsGraphicsCaptureMet
 logger = Logger.get_logger(__name__)
 
 # WebRTC capture mode: how often to look for (or re-check) the page's video, and how long a
-# Playwright screenshot may take when there is no video.
+# page screenshot may take when there is no video.
 TAP_CHECK_INTERVAL = 1.0
 SCREENSHOT_TIMEOUT_MS = 3000
 FRAME_SOURCE_TIMEOUT = 10
@@ -89,12 +90,13 @@ BACKGROUND_INPUT_JS = '''() => {
 
 
 class BrowserCaptureMethod(BaseCaptureMethod):
-    """Run the target page in a Playwright-controlled system browser and capture it.
+    """Run the target page in the installed Edge or Chrome, driven over the DevTools Protocol, and capture it.
 
     Browser config keys (app config 'browser'):
         url: page to open.
         resolution: page viewport (width, height); default (1280, 720).
-        channels: browsers to try in order; default ['msedge', 'chrome', 'chromium'].
+        channels: installed browsers to try in order; default ['msedge', 'chrome']. Adding
+            'chromium' uses a browser downloaded by Playwright (`playwright install chromium`).
         args: extra browser command-line arguments.
         navigation_timeout: seconds to wait for the page to load; default 60, 0 waits without limit.
         fake_pointer_lock: grant pointer lock requests without OS focus; default True.
@@ -103,10 +105,10 @@ class BrowserCaptureMethod(BaseCaptureMethod):
             when the page draws the stream on a canvas, the video track its peer connection
             receives), which keeps working while the window is minimized but captures only the
             video (page elements over or around it are black) and uses more CPU. While the page
-            shows no such video, frames come from Playwright screenshots, which are slower.
+            shows no such video, frames come from page screenshots, which are slower.
     """
     name = "Browser Capture"
-    description = "Capture from Browser using Playwright and Windows Graphics Capture"
+    description = "Capture from Browser using the DevTools Protocol and Windows Graphics Capture"
     capture_mode = 'wgc'
 
     def __init__(self, config, exit_event, global_config=None):
@@ -118,7 +120,6 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         res = config.get('resolution', (1280, 720))
         self._size = (res[0], res[1])
         logger.info(f'BrowserCaptureMethod init {self._size}')
-        self.playwright = None
         self.browser = None
         self.page = None
         self.latest_frame = None
@@ -131,7 +132,7 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         self._frame_lock = threading.Lock()
         self._loopback_origins = set()
         self.loop = asyncio.new_event_loop()
-        self.loop_thread = threading.Thread(target=self._start_loop, daemon=True, name="PlaywrightLoop")
+        self.loop_thread = threading.Thread(target=self._start_loop, daemon=True, name="BrowserLoop")
         self.loop_thread.start()
 
         self.hwnd = 0
@@ -159,7 +160,7 @@ class BrowserCaptureMethod(BaseCaptureMethod):
                 logger.warning(f'Playwright call timed out after {timeout}s, cancelled and continuing. '
                                f'Check the browser window if this happens repeatedly.')
             except Exception as e:
-                logger.error(f"Playwright execution error: {e}")
+                logger.error(f"Browser execution error: {e}")
         return None
 
     async def _start_browser_async(self):
@@ -173,14 +174,11 @@ class BrowserCaptureMethod(BaseCaptureMethod):
                 self.wgc_capture.close()
                 self.wgc_capture = None
             self.browser = None
-            self.playwright = None
             self.page = None
             self.hwnd = 0
             raise
 
     async def _launch_browser_async(self):
-        from playwright.async_api import async_playwright
-        self.playwright = await async_playwright().start()
         self._loopback_origins = set()
 
         width, height = self._size
@@ -202,13 +200,14 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         args.append(f"--disable-features={','.join(disable_features)}")
         args.extend(self.config.get('args', []))
 
+        # Named after the library that used to drive the browser; kept so existing sign-ins survive.
         user_data_dir = os.path.join('cache', 'playwright')
 
-        channels = self.config.get('channels', ['msedge', 'chrome', 'chromium'])
+        channels = self.config.get('channels', ['msedge', 'chrome'])
         for channel in channels:
             try:
-                logger.info(f'Attempting to launch persistent context with channel: {channel}')
-                self.browser = await self.playwright.chromium.launch_persistent_context(
+                logger.info(f'Attempting to launch browser channel: {channel}')
+                self.browser = await browser_cdp.launch_persistent_context(
                     user_data_dir=user_data_dir,
                     channel=channel,
                     headless=False,
@@ -346,7 +345,7 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         self.x_offset = viewport[0] - client_x
         self.y_offset = viewport[1] - client_y
         width, height = self._size
-        # Playwright's fixed viewport can extend below the native window when
+        # The fixed page viewport can extend below the native window when
         # Chromium displays an infobar. Grow the window instead of losing pixels.
         missing_w = max(0, self.x_offset + width - client_w)
         missing_h = max(0, self.y_offset + height - client_h)
@@ -371,11 +370,6 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         if self.browser:
             try:
                 await self.browser.close()
-            except:
-                pass
-        if self.playwright:
-            try:
-                await self.playwright.stop()
             except:
                 pass
 
@@ -407,7 +401,6 @@ class BrowserCaptureMethod(BaseCaptureMethod):
             logger.info(f'BrowserCaptureMethod close not loop.is_running')
 
         self.browser = None
-        self.playwright = None
         self.page = None
         self.latest_frame = None
         if self.loop_thread.is_alive():
@@ -454,7 +447,7 @@ class BrowserCaptureMethod(BaseCaptureMethod):
     def _webrtc_or_screenshot_frame(self):
         frame, source = self._webrtc_frame(), 'WebRTC video'
         if frame is None:
-            frame, source = self._screenshot_frame(), 'Playwright screenshot'
+            frame, source = self._screenshot_frame(), 'page screenshot'
         if frame is not None and source != self._frame_source:
             logger.info(f'BrowserCaptureMethod capturing from {source}')
             self._frame_source = source
