@@ -27,9 +27,10 @@ class Globals:
         # 创建前), 兼容模式下放宽 16:9 契约。必须放在设备模式应用之后, 免得与投屏
         # 的放宽互相覆盖。
         self._apply_cloud_compat()
-        # 低侵入「减特征」层(默认关闭): 只在 %APPDATA%/ok-ww-custom/stealth_lite.json
-        # 写了 {"enable": true} 时安装, 且默认 only_pc_exe=true —— 只有本地 PC 客户端
-        # 才启用, 云游戏/手机投屏/远控窗口一律跳过(见 stealth_lite.is_local_pc_exe)。
+        # 低侵入「减特征」层(四层独立开关, 全部默认关闭): 只在
+        # %APPDATA%/ok-ww-custom/stealth_lite.json 写了 {"enable": true} 才安装。
+        # 层开关 shadow_runtime/process_hook/artifacts 各自独立, only_pc_exe=true
+        # (默认) 时只有本地 PC 客户端启用, 云游戏/手机投屏/远控窗口一律跳过。
         # 必须在设备模式应用之后判定(标志才就位), 且仍在 Analytics 实例创建之前。
         try:
             from src import stealth_lite
@@ -38,7 +39,8 @@ class Globals:
                 app_config = getattr(getattr(og, 'app', None), 'config', None)
                 if stealth_lite.install(config=app_config, enabled=True):
                     stealth_lite.install_input_jitter()
-                    logger.info('stealth lite: 已开启日志脱敏/关闭遥测/输入抖动(仅本地PC exe, 不保证防封)')
+                    layers = ','.join(stealth_lite.status()['layers'].keys()) or 'none'
+                    logger.info(f'stealth lite: 已开启 [{layers}](仅本地PC exe, 不保证防封)')
         except Exception as e:
             logger.warning(f'stealth lite init failed: {e}')
 

@@ -11,7 +11,10 @@
 
 ## 2026-12-12
 
-- 工作区新增（**尚未发布版本/成品包**）：**自动打本执行层 · 逆境深塔垂直切片**（方案②，融入现有底座）。
+- v1.9.3：**深塔执行层垂直切片 + 减特征四层开关搬进 UI + 云游戏设置并入设置菜单并可搜索**。以上四项的详细说明见 `releases/v1.9.3.md` 与下方各条。定制层 901 + 框架 236 全绿，未做实机验证。
+- 下载：[夸克网盘](https://pan.quark.cn/s/af01698e3241) · [百度网盘](https://pan.baidu.com/s/1faot6HdV_PhcGAKEdNrohQ?pwd=9r4l)
+
+- v1.9.3 新增：**自动打本执行层 · 逆境深塔垂直切片**（方案②，融入现有底座）。
   把 coco-ww v2.0.0 / MaaWuwa-WSL2 v0.2.0（AGPL-3.0）的深塔执行层（`tower_run.py`/`formation.py`/
   `team_code.py`/`TowerTask.py`）融入我们 v3.8.24 底座，**不含 MaaFramework/WSL**。
   底座只做最小增量：`TeamChangedException`（继承 `BaseException`）、`TEAM_CODE_OVERRIDE_BUILTIN`、
@@ -21,6 +24,28 @@
   不进每日任务链，并在云游戏/手机投屏下拒绝启动（仅支持本地 PC、16:9 ≥1280×720）。
   ⚠️ **只做了静态与单元验证（符号链/导入/解包/覆盖表，8 项新单测），未做实机验证**，
   不能保证实战打通深塔；矩阵/海墟执行层尚未接入。AGPL 署名见 README 致谢表与各文件头。
+
+- v1.9.3 新增：**减特征层重构为四层独立开关**（参考 `Moore-king/OKWW-GB` /
+  `luisy686/OKWW-GB` 的 stealthfw 原理，仅借鉴、不承诺防封）。`stealth_lite.json` 现支持
+  `shadow_runtime`（PEB 命令行/环境块清洗、模块摘链、线程名）、`process_hook`（syscall 直发
+  PostMessage/SendInput、输入抖动、BlockInput no-op、低权限进程探测、采集抖动）、
+  `artifacts`（日志脱敏、关遥测/GA4、关自动更新、禁快捷方式）、`only_pc_exe`（默认 true，仅本地 PC）
+  **四层各自开关、全部默认关闭**；新增底层 `src/stealth_lite_native.py`（PEB/syscall 原语，AGPL 署名，
+  按上游模式注明来源）。旧配置 `{"enable": true}` 自动兼容为原来的"脱敏+遥测+抖动"，
+  **绝不自动开启影子运行时**。高危的 Recent/UserAssist 清理另设 `scrub_shell_history` 子开关、默认关闭。
+  所有 patch 幂等、可回滚，任何失败只降级不影响任务；云游戏/投屏/远控窗口一律跳过。
+  逻辑为单元测试验证（TestStealthLite 37 项 + 定制层全量 881 项通过），**未做实机验证**，不保证防封。
+
+- v1.9.3 新增：**减特征开关搬进程序界面**。新增「游戏」分组的
+  **「减特征设置」** 页（`src/gui/StealthLiteTab.py`），用勾选框控制总开关与四层，带保存/重载、
+  运行时状态显示与重启提示；只写 `stealth_lite.json`，安装仍在启动早期完成，不在 UI 进程现场 hook。
+  `stealth_lite.py` 新增 `config_path()`/`save_config()`（原子写、写全键避免旧格式误判）。
+
+- v1.9.3 新增：**云游戏设置合并进设置菜单 + 设置页搜索栏**。
+  云游戏配置去掉 `show_at_tab`，不再单独占一个页签，改为「设置 → 云鸣潮兼容」；
+  覆盖 `ok/ui/qt/settings/settings_page.py` 加入搜索框与分区级过滤，输入「云游戏」「兼容模式」
+  「分辨率」等关键字可定位到该分区（匹配分区名/说明/键名/键说明）。**未做实机验证**。
+  同时修复框架全局触摸滚动过滤器在页签销毁后残留的问题（会导致多次建页签时报错）。
 
 ---
 

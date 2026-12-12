@@ -1,33 +1,41 @@
-"""低侵入「减特征」层（opt-in，默认关闭）。
+"""低侵入「减特征」层（四层独立开关，全部默认关闭）。
 
-参考 OKWW-GB / stealthfw 的思路，但**只做不影响功能、不碰投屏窗口、
-不做内存/内核/PEB 隐藏**的几项。目标只是减少本地日志与上报里可被简单
-归类的固定特征，不能、也不承诺防止封号。真正决定是否封号的是服务端
-的行为统计（固定路线、毫秒级反应、长时间运行），客户端无法改变。
+参考 OKWW-GB / stealthfw 的原理，但**不改游戏逻辑、不承诺防封**。真正决定
+是否封号的是服务端行为统计（固定路线、毫秒级反应、长时间运行），客户端只能
+去掉"可被本地扫描归类的额外证据"。
 
-开关：``%APPDATA%/ok-ww-custom/stealth_lite.json``，``{"enable": true}`` 才启用。
-另有 ``only_pc_exe``（默认 true）：仅当运行在**本地 PC 游戏客户端 exe** 时启用；
-云游戏、手机投屏（内置引擎/桌面端）、远控串流窗口一律跳过——这些场景没有本地
-ACE 可规避，减特征没有意义，也不该干扰投屏窗口匹配与输入节奏。
-关闭时本模块完全不改动任何东西；开启时做四件事：
+四层开关（``%APPDATA%/ok-ww-custom/stealth_lite.json``）
+--------------------------------------------------------
+``enable``          总开关。false（或缺省）= 本模块完全不改动任何东西。
+``only_pc_exe``     仅本地 PC 客户端 exe 生效（默认 true）。云游戏、手机投屏、
+                    远控串流窗口一律跳过——这些场景没有本地 ACE 可规避。
+``shadow_runtime``  影子运行时层：PEB 命令行/环境块/工作目录清洗、模块摘链、
+                    线程名中性化。**默认 false**（高侵入，需重启才完整生效）。
+                    注意：不含"换个影子 exe 启动"那一步（要改启动器+目录联接，
+                    与便携包/用户数据目录冲突），只做进程内可回滚的部分。
+``process_hook``    进程内 hook 层：syscall 直发 PostMessage/SendInput、输入抖动、
+                    BlockInput no-op、低权限进程探测、采集节拍抖动。默认 false。
+``artifacts``       痕迹清理层：日志内容脱敏、关遥测(Analytics/OpenVINO GA4)、
+                    关自动更新检查、禁自动快捷方式。默认 false。
+``scrub_shell_history``  artifacts 层内的高危子开关：删指向本安装的 Recent/UserAssist
+                    条目。**默认 false**（会改用户目录/注册表，需显式开启）。
 
-1. 日志脱敏：在 ``logging.LogRecord.getMessage`` 层把产品名、安装路径、
-   用户目录替换成占位符（对文件日志和界面日志同时生效，不影响日志级别）。
-2. 关闭遥测/统计上报：把全局 config 的 ``analytics`` 段置空，使 ok 启动
-   时不创建 Analytics 实例（手动更新/手动检查仍可用）。
-3. 输入节奏抖动：给 interaction 的 send_key / click 加 1~16 ms 随机延迟，
-   打破毫秒级完全一致的点击间隔。只作用于真实输入调用，不影响任务逻辑。
-4. 句柄权限收敛工具：提供 ``query_process_name(pid)``，用
-   ``PROCESS_QUERY_LIMITED_INFORMATION`` 而非 ``PROCESS_VM_READ`` 读取进程名，
-   供需要判断 ACE 进程是否存在时使用；本模块不主动扫描。
+向后兼容
+--------
+旧配置只有 ``enable``/``only_pc_exe`` 两个键（v1.9.x 写法）。若文件里**没有任何**
+新的层开关键且 enable=true，自动启用 artifacts + process_hook 的"输入抖动"
+两项（即旧行为：日志脱敏、关遥测、输入抖动），**不会**开启影子运行时。
 
-所有 hook 都幂等，重复 install 不会叠加；``uninstall()`` 可完整还原。
+所有 patch 都幂等、可回滚；``uninstall()`` 还原全部层。任何一步失败只记录到
+``status()``，不抛异常、不影响任务逻辑。
 """
 
 from __future__ import annotations
 
 import ctypes
-import ctypes.wintypes as wt
+import hashlib
+import importlib
+import json
 import logging
 import os
 import random
@@ -35,15 +43,19 @@ import sys
 import threading
 import time
 
-# 单进程内全局状态，避免多次 install 叠加 patch
+from src import stealth_lite_native as native
+
+_SFW_TAG = '_stealth_lite'
+
+# 单进程内全局状态；所有 patch 集中记录以便完整回滚。
 _state = {
     'enabled': False,
-    'original_get_message': None,
-    'patched_classes': [],
+    'layers': {},          # layer_name -> list[str] 已应用的子项
+    'restore': [],         # [(module, attr, original)] 逆序还原
     'lock': threading.RLock(),
 }
 
-# 日志里要替换的产品/路径特征（长串在前，避免短的先命中）
+# 日志里要替换的产品/路径特征（长串在前，避免短的先命中）。
 _REPLACEMENTS = [
     ('ok-wuthering-waves', '<app>'),
     ('ok-ww-cloud-custom', '<app>'),
@@ -52,7 +64,15 @@ _REPLACEMENTS = [
     ('鸣潮', '<game>'),
 ]
 
+_APP_MARKERS = ('ok-ww', 'ok_ww', 'ok-wuthering-waves', 'ok-script', 'ok_script', 'pyappify')
+_ENV_NAME_MARKERS = ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONUSERBASE',
+                     'PYTHONEXECUTABLE', 'VIRTUAL_ENV', 'CONDA_', 'PIP_INDEX_URL', 'PIP_TARGET')
+_ENV_PATH_LIKE = {'PATH', 'PSMODULEPATH', 'PATHEXT', 'PYTHONPATH', 'LIB', 'INCLUDE'}
 
+
+# ===========================================================================
+# 通用工具
+# ===========================================================================
 def _user_home() -> str:
     try:
         return os.path.expanduser('~')
@@ -67,7 +87,6 @@ def sanitize_text(text: str) -> str:
     home = _user_home()
     if home:
         text = text.replace(home, '<home>')
-        # Windows 上 expanduser 用反斜杠，日志里有时是正斜杠或转义形式
         text = text.replace(home.replace('\\', '/'), '<home>')
     localappdata = os.environ.get('LOCALAPPDATA', '')
     if localappdata:
@@ -78,10 +97,44 @@ def sanitize_text(text: str) -> str:
     return text
 
 
+def _has_marker(text: str) -> bool:
+    low = (text or '').lower()
+    return any(marker in low for marker in _APP_MARKERS)
+
+
+def _record(module, attr: str, wrapper) -> None:
+    """记录一次属性替换以便回滚；wrapper 上打幂等标记。"""
+    setattr(wrapper, _SFW_TAG, True)
+    setattr(module, attr, wrapper)
+    _state['restore'].append((module, attr, getattr(wrapper, '_sfw_original', None)))
+
+
+def _get_module(name: str):
+    module = sys.modules.get(name)
+    if module is None:
+        try:
+            module = importlib.import_module(name)
+        except Exception:
+            return None
+    return module
+
+
+def status() -> dict:
+    """只读报告：总开关、各层已应用子项、底层能力。供日志/诊断，不抛异常。"""
+    return {
+        'enabled': _state['enabled'],
+        'layers': {k: list(v) for k, v in _state['layers'].items()},
+        'capabilities': native.capabilities(),
+    }
+
+
+# ===========================================================================
+# 痕迹清理层（artifacts）
+# ===========================================================================
 def _install_log_sanitizer() -> None:
-    if _state['original_get_message'] is not None:
-        return
     original = logging.LogRecord.getMessage
+    if getattr(original, _SFW_TAG, False):
+        return
 
     def get_message(self):
         msg = original(self)
@@ -90,8 +143,10 @@ def _install_log_sanitizer() -> None:
         except Exception:
             return msg
 
+    get_message._sfw_original = original
     logging.LogRecord.getMessage = get_message
-    _state['original_get_message'] = original
+    setattr(get_message, _SFW_TAG, True)
+    _state['restore'].append((logging.LogRecord, 'getMessage', original))
 
 
 def disable_analytics(config) -> bool:
@@ -105,171 +160,498 @@ def disable_analytics(config) -> bool:
     return True
 
 
-def _install_input_jitter(interaction_classes) -> None:
-    """给 interaction 类加 1~16ms 随机抖动；只 patch 一次。
+def _artifacts_disable_analytics(config) -> str:
+    changed = disable_analytics(config)
+    Analytics = getattr(_get_module('ok.util.Analytics'), 'Analytics', None)
+    if Analytics is not None and not getattr(Analytics.__init__, _SFW_TAG, False):
+        original_init = Analytics.__init__
 
-    在类层面 patch，因而无论设备何时创建 interaction 实例都生效，
-    不需要等到 start()。只 patch Windows 交互类（Pynput/PostMessage 等），
-    手机投屏/ADB 的触点交互不在此列，避免改变投屏战斗节奏。
-    """
-    if _state['patched_classes'] or not interaction_classes:
-        return
+        def __init__(self, *args, **kwargs):
+            self.report_url = None
+            self.app_config = {}
+            self.device_manager = None
+            self._config = None
+            self._user_properties = None
+            self._fv = 1
+            self.disabled = True
+
+        __init__._sfw_original = original_init
+        _record(Analytics, '__init__', __init__)
+        # send_alive 是个方法，置空即可（回滚时置回原方法）
+        current_alive = getattr(Analytics, 'send_alive', None)
+        noop = lambda self, *a, **k: None
+        noop._sfw_original = current_alive
+        _record(Analytics, 'send_alive', noop)
+    return 'config-nulled' if changed else 'no-config'
+
+
+def _artifacts_disable_openvino() -> str:
+    backend = _get_module('openvino_telemetry.backend.backend_ga4')
+    if backend is None:
+        return 'n/a'
+    original = getattr(backend, '_send_func', None)
+    if original is None:
+        return 'n/a'
+    if getattr(original, _SFW_TAG, False):
+        return 'already'
+    noop = lambda *a, **k: None
+    noop._sfw_original = original
+    _record(backend, '_send_func', noop)
+    return 'ga4-off'
+
+
+def _artifacts_disable_update() -> str:
+    """关闭主窗口启动时的自动更新检查（手动检查仍可用）。"""
+    window = _get_module('ok.ui.qt.MainWindow')
+    cls = getattr(window, 'MainWindow', None)
+    if cls is None:
+        return 'n/a'
+    current = getattr(cls, '_startup_update_check', None)
+    if current is None:
+        return 'n/a'
+    if getattr(current, _SFW_TAG, False):
+        return 'already'
+
+    def noop(self, *args, **kwargs):
+        logger.debug('startup update check skipped by stealth_lite')
+
+    noop._sfw_original = current
+    _record(cls, '_startup_update_check', noop)
+    return 'startup-check-off'
+
+
+def _artifacts_disable_shortcuts() -> str:
+    pyappify = _get_module('pyappify')
+    if pyappify is None:
+        return 'n/a'
+    current = getattr(pyappify, 'create_shortcut', None)
+    if current is None:
+        return 'n/a'
+    if getattr(current, _SFW_TAG, False):
+        return 'already'
+
+    def noop(*args, **kwargs):
+        return []
+
+    noop._sfw_original = current
+    _record(pyappify, 'create_shortcut', noop)
+    return 'disabled'
+
+
+def _artifacts_scrub_shell() -> str:
+    """只清理明确指向本安装目录的 Recent 快捷方式 / UserAssist 项。"""
+    if sys.platform != 'win32':
+        return 'skipped'
+    removed = 0
+    app_dir = os.path.abspath(os.getcwd())
+
+    def matches(text: str) -> bool:
+        low = (text or '').lower()
+        return _has_marker(low) or (app_dir and app_dir.lower() in low)
+
+    # Recent 目录：只删内容里出现本工具/安装路径的 .lnk
+    try:
+        recent = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Recent')
+        if os.path.isdir(recent):
+            for name in os.listdir(recent):
+                if not name.lower().endswith('.lnk'):
+                    continue
+                full = os.path.join(recent, name)
+                try:
+                    with open(full, 'rb') as handle:
+                        blob = handle.read()
+                    text = blob.decode('utf-16-le', 'ignore') + blob.decode('latin-1', 'ignore')
+                    if matches(text):
+                        os.unlink(full)
+                        removed += 1
+                except OSError:
+                    pass
+    except Exception:
+        pass
+
+    # UserAssist：ROT13 编码的路径，只删匹配项
+    try:
+        import codecs
+        import winreg
+        base = r'Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist'
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as root:
+            for index in range(winreg.QueryInfoKey(root)[0]):
+                guid = winreg.EnumKey(root, index)
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                        fr'{base}\{guid}\Count', 0,
+                                        winreg.KEY_READ | winreg.KEY_SET_VALUE) as count:
+                        names = [winreg.EnumValue(count, i)[0]
+                                 for i in range(winreg.QueryInfoKey(count)[1])]
+                        for value_name in names:
+                            if matches(codecs.decode(value_name, 'rot_13')):
+                                try:
+                                    winreg.DeleteValue(count, value_name)
+                                    removed += 1
+                                except OSError:
+                                    pass
+                except OSError:
+                    continue
+    except Exception:
+        pass
+    return f'removed {removed}'
+
+
+def _install_artifacts(config, *, jitter=False, scrub_shell=False) -> list[str]:
+    applied = []
+    _install_log_sanitizer()
+    applied.append('log-sanitize')
+    applied.append('analytics:' + _artifacts_disable_analytics(config))
+    applied.append('openvino:' + _artifacts_disable_openvino())
+    applied.append('update:' + _artifacts_disable_update())
+    applied.append('shortcuts:' + _artifacts_disable_shortcuts())
+    if scrub_shell:
+        # 高危: 会改用户 Recent 目录/注册表, 必须显式开启
+        applied.append('shell:' + _artifacts_scrub_shell())
+    if jitter:
+        applied.append('jitter:legacy')
+    return applied
+
+
+# ===========================================================================
+# 进程内 hook 层（process_hook）
+# ===========================================================================
+def _install_input_jitter(interaction_classes) -> list[str]:
     patched = []
     for cls in interaction_classes:
-        try:
-            original_sk = cls.__dict__.get('send_key')
-            original_click = cls.__dict__.get('click')
-            if callable(original_sk):
-                def make_sk(orig):
-                    def jittered(self, *args, **kwargs):
-                        time.sleep(random.uniform(0.001, 0.016))
-                        return orig(self, *args, **kwargs)
-                    return jittered
-                setattr(cls, 'send_key', make_sk(original_sk))
-                patched.append((cls, 'send_key', original_sk))
-            if callable(original_click):
-                def make_click(orig):
-                    def jittered(self, *args, **kwargs):
-                        time.sleep(random.uniform(0.001, 0.016))
-                        return orig(self, *args, **kwargs)
-                    return jittered
-                setattr(cls, 'click', make_click(original_click))
-                patched.append((cls, 'click', original_click))
-        except Exception:
+        for attr in ('send_key', 'click'):
+            original = cls.__dict__.get(attr)
+            if not callable(original) or getattr(original, _SFW_TAG, False):
+                continue
+
+            def make(orig):
+                def jittered(self, *args, **kwargs):
+                    time.sleep(random.uniform(0.002, 0.016))
+                    return orig(self, *args, **kwargs)
+                jittered._sfw_original = orig
+                return jittered
+
+            _record(cls, attr, make(original))
+            patched.append(f'{cls.__name__}.{attr}')
+    return patched
+
+
+def _install_jitter_classes() -> list[str]:
+    classes = []
+    for name in ('ok.device.interaction_methods.pynput.PynputInteraction',
+                 'ok.device.interaction_methods.post_message.PostMessageInteraction'):
+        module_name, _, cls_name = name.rpartition('.')
+        module = _get_module(module_name)
+        if module is not None:
+            cls = getattr(module, cls_name, None)
+            if cls is not None:
+                classes.append(cls)
+    return _install_input_jitter(classes)
+
+
+def _hook_post_message() -> str:
+    win32gui = _get_module('win32gui')
+    if win32gui is None:
+        return 'n/a'
+    current = getattr(win32gui, 'PostMessage', None)
+    if current is None:
+        return 'n/a'
+    if getattr(current, _SFW_TAG, False):
+        return 'already'
+
+    def post_message(hwnd, message, wparam=0, lparam=0):
+        time.sleep(random.uniform(0.002, 0.016))
+        if native.post_message(int(hwnd), int(message), int(wparam), int(lparam)):
+            return None
+        return current(hwnd, message, wparam, lparam)
+
+    post_message._sfw_original = current
+    _record(win32gui, 'PostMessage', post_message)
+    return 'syscall-or-export'
+
+
+def _hook_send_input() -> str:
+    genshin = _get_module('ok.device.interaction_methods.genshin')
+    if genshin is None:
+        return 'n/a'
+    current = getattr(genshin, 'SendInput', None)
+    if current is None:
+        return 'n/a'
+    if getattr(current, _SFW_TAG, False):
+        return 'already'
+
+    def send_input(count, pointer, size, _original=current):
+        result = native.send_input_parts(count, pointer, size)
+        return result if result else _original(count, pointer, size)
+
+    send_input._sfw_original = current
+    _record(genshin, 'SendInput', send_input)
+    return 'syscall-or-export'
+
+
+def _hook_block_input() -> str:
+    if sys.platform != 'win32':
+        return 'skipped'
+    user32 = ctypes.windll.user32
+    if getattr(user32, '_stealth_lite_block', False):
+        return 'already'
+
+    def block_input(enable):
+        return True  # no-op：避免 BlockInput 这个自动化标志 API
+
+    block_input._sfw_original = None
+    _record(user32, 'BlockInput', block_input)
+    user32._stealth_lite_block = True
+    return 'no-op'
+
+
+def _hook_window_probe() -> str:
+    """对游戏进程只申请 PROCESS_QUERY_LIMITED_INFORMATION。"""
+    patched = []
+    for module_name in ('ok.util.win32_window', 'ok.util.window'):
+        module = _get_module(module_name)
+        if module is None or 'get_exe_by_hwnd' not in vars(module):
             continue
-    if patched:
-        _state['patched_classes'] = patched
+        current = vars(module)['get_exe_by_hwnd']
+        if getattr(current, _SFW_TAG, False):
+            continue
 
-
-# ---- 句柄权限收敛工具（不主动 hook） ------------------------------------
-_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-_k32 = None
-if sys.platform == 'win32':
-    try:
-        _k32 = ctypes.WinDLL('kernel32', use_last_error=True)
-        _k32.OpenProcess.restype = ctypes.c_void_p
-        _k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
-        _k32.QueryFullProcessImageNameW.restype = wt.BOOL
-        _k32.QueryFullProcessImageNameW.argtypes = [
-            ctypes.c_void_p, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
-        _k32.CloseHandle.argtypes = [ctypes.c_void_p]
-    except Exception:
-        _k32 = None
-
-
-def query_process_name(pid: int) -> str:
-    """只读查询进程名：用 QUERY_LIMITED_INFORMATION，句柄即开即关。
-
-    不读命令行、不读内存，避免对受保护游戏进程申请 PROCESS_VM_READ。
-    非 Windows 或查询失败返回空串。
-    """
-    if _k32 is None or not pid:
-        return ''
-    handle = _k32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
-    if not handle:
-        return ''
-    try:
-        size = wt.DWORD(32768)
-        buf = ctypes.create_unicode_buffer(size.value)
-        ok = _k32.QueryFullProcessImageNameW(ctypes.c_void_p(handle), 0, buf, ctypes.byref(size))
-        return os.path.basename(buf.value) if ok else ''
-    finally:
-        _k32.CloseHandle(ctypes.c_void_p(handle))
-
-
-def install(config=None, *, enabled: bool) -> bool:
-    """按开关安装减特征层；返回是否真的启用了。线程安全、幂等。"""
-    with _state['lock']:
-        if not enabled:
-            return False
-        if _state['enabled']:
-            return True
-        _install_log_sanitizer()
-        if config is not None:
-            disable_analytics(config)
-        _state['enabled'] = True
-        return True
-
-
-def install_input_jitter() -> None:
-    """单独安装输入抖动（在 interaction 类可导入时调用）。幂等。"""
-    with _state['lock']:
-        if not _state['enabled'] or _state['patched_classes']:
-            return
-        classes = []
-        try:
-            from ok.device.interaction_methods.pynput import PynputInteraction
-            classes.append(PynputInteraction)
-        except Exception:
-            pass
-        try:
-            from ok.device.interaction_methods.postmessage import PostMessageInteraction
-            classes.append(PostMessageInteraction)
-        except Exception:
-            pass
-        _install_input_jitter(classes)
-
-
-def uninstall() -> None:
-    """还原所有 patch（主要用于测试；正常运行不需要调用）。"""
-    with _state['lock']:
-        if _state['original_get_message'] is not None:
-            logging.LogRecord.getMessage = _state['original_get_message']
-            _state['original_get_message'] = None
-        for cls, name, original in _state.get('patched_classes', []):
+        def get_exe_by_hwnd(hwnd, _original=current):
             try:
-                setattr(cls, name, original)
+                import win32gui
+                import win32process
+                if not win32gui.IsWindow(hwnd):
+                    return '', '', ''
+                _thread, pid = win32process.GetWindowThreadProcessId(hwnd)
+                if pid <= 0:
+                    return '', '', ''
+                path = native.process_path(pid)
+                name = os.path.basename(path) if path else ''
+                cmdline = native.process_command_line(pid)
+                return name, path, cmdline
             except Exception:
-                pass
-        _state['patched_classes'] = []
-        _state['enabled'] = False
+                return '', '', ''
+
+        get_exe_by_hwnd._sfw_original = current
+        _record(module, 'get_exe_by_hwnd', get_exe_by_hwnd)
+        patched.append(module_name)
+    return ','.join(patched) or 'n/a'
 
 
-def is_enabled() -> bool:
-    return _state['enabled']
+def _hook_capture_jitter() -> str:
+    base = _get_module('ok.device.capture_methods.base')
+    cls = getattr(base, 'BaseCaptureMethod', None)
+    if cls is None:
+        return 'n/a'
+    current = getattr(cls, 'get_frame', None)
+    if current is None:
+        return 'n/a'
+    if getattr(current, _SFW_TAG, False):
+        return 'already'
+
+    def get_frame(self, busy_wait=0, _original=current):
+        frame = _original(self, busy_wait)
+        if random.random() < 0.125:
+            time.sleep(random.uniform(0.001, 0.006))
+        return frame
+
+    get_frame._sfw_original = current
+    _record(cls, 'get_frame', get_frame)
+    return 'wrapped'
+
+
+def _install_process_hook(*, jitter=False) -> list[str]:
+    applied = []
+    applied.append('post_message:' + _hook_post_message())
+    applied.append('send_input:' + _hook_send_input())
+    applied.append('block_input:' + _hook_block_input())
+    applied.append('window_probe:' + _hook_window_probe())
+    applied.append('capture_jitter:' + _hook_capture_jitter())
+    if jitter:
+        applied.append('jitter:' + ','.join(_install_jitter_classes()))
+    return applied
+
+
+# ===========================================================================
+# 影子运行时层（shadow_runtime）
+# ===========================================================================
+def _neutral_name(prefix: str) -> str:
+    seed = hashlib.sha1(os.urandom(16)).hexdigest()[:4]
+    return f'{prefix}-{seed}'
+
+
+def _shadow_scrub_command_line() -> str:
+    """PEB 命令行含产品名时改写成中性 loader 形式。"""
+    raw = native.command_line()
+    if not raw:
+        return 'empty'
+    if not _has_marker(raw):
+        return 'clean'
+    exe = os.path.abspath(sys.executable)
+    replacement = f'"{exe}" "{_neutral_name("entry")}.py"'
+    return 'rewritten' if native.set_command_line(replacement) else 'failed'
+
+
+def _shadow_scrub_environment() -> str:
+    """PEB 环境块：丢掉暴露产品的变量，PATH 类只删含标记的段。"""
+    if sys.platform != 'win32':
+        return 'skipped'
+    app_dir = os.path.abspath(os.getcwd())
+    entries = native.environment_entries()
+    if not entries:
+        return 'empty'
+    kept = []
+    dropped = 0
+    for offset, name, value in entries:
+        upper = name.upper()
+        if any(upper.startswith(marker) for marker in _ENV_NAME_MARKERS):
+            dropped += 1
+            continue
+        if upper in _ENV_PATH_LIKE:
+            parts = [p for p in (value or '').split(';') if p]
+            kept_parts = [p for p in parts
+                          if not _has_marker(p)
+                          and not (app_dir and app_dir.lower() in p.lower())]
+            if len(kept_parts) != len(parts):
+                value = ';'.join(kept_parts)
+                dropped += 1
+        elif _has_marker(value) or (app_dir and app_dir.lower() in (value or '').lower()):
+            dropped += 1
+            continue
+        kept.append((offset, name, value))
+    if dropped == 0:
+        return 'clean'
+    return 'rebuilt' if native.rebuild_environment(kept) else f'failed(dropped {dropped})'
+
+
+def _shadow_scrub_cwd() -> str:
+    """仅当当前目录含产品名时报告（不伪造不存在的影子路径）。"""
+    raw = native.current_directory()
+    if not raw:
+        return 'empty'
+    return 'marked' if _has_marker(raw) else 'clean'
+
+
+def _shadow_unlink_modules(names) -> str:
+    unlinked = []
+    for name in names or ():
+        try:
+            if native.unlink_module(name):
+                unlinked.append(name)
+        except Exception:
+            pass
+    return ','.join(unlinked) if unlinked else 'none'
+
+
+def _shadow_neutral_threads() -> str:
+    base_init = threading.Thread.__init__
+    if getattr(base_init, _SFW_TAG, False):
+        return 'already'
+    prefix = _neutral_name('Worker')
+
+    def __init__(self, *args, **kwargs):
+        base_init(self, *args, **kwargs)
+        try:
+            self.name = prefix + '-' + hashlib.sha1(
+                str(self.name).encode('utf-8', 'ignore')).hexdigest()[:3]
+        except Exception:
+            pass
+
+    __init__._sfw_original = base_init
+    _record(threading.Thread, '__init__', __init__)
+    return 'patched'
+
+
+def _install_shadow_runtime(config) -> list[str]:
+    applied = []
+    applied.append('cmdline:' + _shadow_scrub_command_line())
+    applied.append('env:' + _shadow_scrub_environment())
+    applied.append('cwd:' + _shadow_scrub_cwd())
+    applied.append('modules:' + _shadow_unlink_modules(('python312.dll', 'python3.dll')))
+    applied.append('threads:' + _shadow_neutral_threads())
+    return applied
+
+
+# ===========================================================================
+# 配置读取（含旧格式兼容）
+# ===========================================================================
+def config_path() -> str:
+    """配置文件绝对路径（UI 与启动早期安装共用，避免两处路径漂移）。"""
+    base = os.environ.get('APPDATA') or os.path.expanduser('~')
+    return os.path.join(base, 'ok-ww-custom', 'stealth_lite.json')
+
+
+def save_config(cfg: dict) -> str:
+    """由设置界面写入配置。写全所有键，避免旧格式兼容分支误判。
+
+    原子写（临时文件 + os.replace），不会留下半截 JSON。返回写入路径。
+    """
+    data = {
+        'enable': bool(cfg.get('enable', False)),
+        'only_pc_exe': bool(cfg.get('only_pc_exe', True)),
+        'shadow_runtime': bool(cfg.get('shadow_runtime', False)),
+        'process_hook': bool(cfg.get('process_hook', False)),
+        'artifacts': bool(cfg.get('artifacts', False)),
+        'scrub_shell_history': bool(cfg.get('scrub_shell_history', False)),
+    }
+    path = config_path()
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    temp = path + '.tmp'
+    with open(temp, 'w', encoding='utf-8') as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2)
+    os.replace(temp, path)
+    return path
 
 
 def load_config() -> dict:
-    """读取本地配置，默认 ``{"enable": False, "only_pc_exe": True}``。
+    """读配置。默认四层全关、only_pc_exe=true；读失败按默认，绝不抛异常。
 
-    路径：``%APPDATA%/ok-ww-custom/stealth_lite.json``。
-    不接进 UI 是有意的：这个实验层默认关闭、且不承诺防封，普通用户不该误开。
-    读不到、坏 JSON、缺字段一律按默认，绝不抛异常影响启动。
+    旧格式（只有 enable/only_pc_exe，无任何层开关键）且 enable=true 时，
+    自动启用 artifacts + process_hook 的"输入抖动"以还原 v1.9.x 行为；
+    shadow_runtime 永远不因旧格式自动开启。
     """
-    result = {'enable': False, 'only_pc_exe': True}
+    result = {
+        'enable': False,
+        'only_pc_exe': True,
+        'shadow_runtime': False,
+        'process_hook': False,
+        'artifacts': False,
+        'scrub_shell_history': False,
+        '_legacy': False,
+    }
     try:
-        base = os.environ.get('APPDATA') or os.path.expanduser('~')
-        path = os.path.join(base, 'ok-ww-custom', 'stealth_lite.json')
+        path = config_path()
         if not os.path.isfile(path):
             return result
-        import json
-        with open(path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
+        with open(path, 'r', encoding='utf-8') as handle:
+            data = json.load(handle)
         if not isinstance(data, dict):
             return result
         result['enable'] = bool(data.get('enable', False))
         result['only_pc_exe'] = bool(data.get('only_pc_exe', True))
+        result['scrub_shell_history'] = bool(data.get('scrub_shell_history', False))
+        layer_keys = ('shadow_runtime', 'process_hook', 'artifacts')
+        if any(key in data for key in layer_keys):
+            for key in layer_keys:
+                result[key] = bool(data.get(key, False))
+        elif result['enable']:
+            # 旧格式兼容：脱敏/遥测/输入抖动，不开影子运行时。
+            result['artifacts'] = True
+            result['process_hook'] = True
+            result['_legacy'] = True
     except Exception:
         pass
     return result
 
 
 def load_enabled() -> bool:
-    """兼容旧调用：只返回 enable。"""
     return load_config()['enable']
 
 
 def is_local_pc_exe(device_manager) -> bool:
-    """当前是否运行在**本地 PC 游戏客户端**（鸣潮 Windows exe）。
-
-    只有这一种场景有本地 ACE 反作弊、减特征才有意义。以下一律返回 False：
-      * 云游戏（browser 设备）
-      * 手机投屏内置引擎 / 桌面端（NectarLink 窗口）
-      * 远控串流窗口（UU远程/ToDesk/向日葵/Parsec/Moonlight）
-      * 设备管理器还没准备好（保守跳过，宁可不启用也不误开）
-
-    判定用 device_manager 上现成的模式标志，不新开线程、不改框架状态。
-    """
+    """当前是否为本地 PC 游戏客户端（鸣潮 Windows exe）。"""
     if device_manager is None:
         return False
     for flag in ('stream_window_mode', 'phone_mirror_mode', 'phone_mirror_engine_mode'):
@@ -285,20 +667,126 @@ def is_local_pc_exe(device_manager) -> bool:
     except Exception:
         preferred = None
     if isinstance(preferred, dict):
-        # 云游戏设备 id 就是 browser; 投屏伪设备带 phone_mirror 标记
         if str(preferred.get('device', '')).lower() == 'browser':
             return False
         if preferred.get('phone_mirror'):
             return False
-    # 没拿到设备信息时保守返回 False：宁可 PC 端也不误开到投屏/云游戏上。
     return preferred is not None
 
 
-def should_enable(device_manager) -> bool:
-    """综合配置与设备：enable 为真，且（不限制 PC 或当前确为本地 PC exe）。"""
-    cfg = load_config()
+def should_enable(device_manager, config: dict | None = None) -> bool:
+    cfg = config or load_config()
     if not cfg['enable']:
         return False
     if cfg['only_pc_exe']:
         return is_local_pc_exe(device_manager)
     return True
+
+
+# ===========================================================================
+# 安装 / 回滚
+# ===========================================================================
+logger = logging.getLogger(__name__)
+
+
+def _has_any_layer(cfg: dict) -> bool:
+    return bool(cfg['shadow_runtime'] or cfg['process_hook'] or cfg['artifacts'])
+
+
+def install(config=None, *, enabled: bool, layers: dict | None = None) -> bool:
+    """按层开关安装。enabled=false 时完全不动，返回 False。
+
+    ``layers`` 可显式指定 ``shadow_runtime/process_hook/artifacts`` 三项布尔值
+    （用于测试或调用方覆盖配置文件）；缺省时读 ``load_config()``。
+    """
+    with _state['lock']:
+        if not enabled:
+            return False
+        if _state['enabled']:
+            return True
+        cfg = load_config()
+        if layers:
+            cfg.update({k: bool(v) for k, v in layers.items() if k in cfg})
+        if not _has_any_layer(cfg):
+            return False
+
+        legacy = bool(cfg.get('_legacy')) and not layers
+        applied = {}
+        try:
+            if cfg['artifacts']:
+                applied['artifacts'] = _install_artifacts(
+                    config, jitter=legacy, scrub_shell=bool(cfg.get('scrub_shell_history')))
+            if cfg['process_hook']:
+                # 旧格式只装输入抖动；新格式装完整 hook 层。
+                applied['process_hook'] = (
+                    ['jitter:' + ','.join(_install_jitter_classes())]
+                    if legacy else _install_process_hook(jitter=False))
+            if cfg['shadow_runtime']:
+                applied['shadow_runtime'] = _install_shadow_runtime(cfg)
+        except Exception as exc:
+            logger.warning(f'stealth_lite install partial failure: {exc}')
+
+        _state['layers'] = applied
+        _state['enabled'] = True
+        return True
+
+
+def install_input_jitter() -> None:
+    """兼容旧调用：仅在 process_hook 层已启用时确保抖动已装。
+
+    新格式 process_hook 在 install() 内已装好全部 hook；旧格式由 legacy 分支
+    装好。此函数保留给可能在 install 之前单独调用的历史代码。
+    """
+    with _state['lock']:
+        if not _state['enabled']:
+            return
+        if 'process_hook' in _state['layers']:
+            return
+        _state['layers']['process_hook'] = ['jitter:' + ','.join(_install_jitter_classes())]
+
+
+def uninstall() -> None:
+    """逆序还原全部 patch（主要用于测试/关闭）。"""
+    with _state['lock']:
+        for module, attr, original in reversed(_state['restore']):
+            try:
+                if original is None:
+                    # 标记为 None 的（如 BlockInput no-op）：尽量删掉动态属性
+                    try:
+                        delattr(module, attr)
+                    except Exception:
+                        pass
+                    continue
+                setattr(module, attr, original)
+            except Exception:
+                pass
+        _state['restore'] = []
+        _state['layers'] = {}
+        _state['enabled'] = False
+        try:
+            native.restore()
+        except Exception:
+            pass
+        # 清掉 ctypes.windll.user32 上的幂等标记
+        if sys.platform == 'win32':
+            try:
+                if getattr(ctypes.windll.user32, '_stealth_lite_block', False):
+                    delattr(ctypes.windll.user32, '_stealth_lite_block')
+            except Exception:
+                pass
+
+
+def is_enabled() -> bool:
+    return _state['enabled']
+
+
+# ---- 句柄权限收敛工具（不主动 hook） ------------------------------------
+def query_process_name(pid: int) -> str:
+    """只读查询进程名：用 QUERY_LIMITED_INFORMATION，句柄即开即关。
+
+    不读命令行、不读内存，避免对受保护游戏进程申请 PROCESS_VM_READ。
+    非 Windows 或查询失败返回空串。
+    """
+    if sys.platform != 'win32' or not pid:
+        return ''
+    return native.process_name(pid)

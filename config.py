@@ -489,7 +489,7 @@ cloud_config_option = ConfigOption('云游戏', {
     '画面分辨率':
         '云游戏浏览器窗口/画布分辨率。默认 1600x900; Win11 可上 1920x1080, '
         'Win10 上 1080p+WebRTC 会闪退请勿选。改完需重启 ok-ww。',
-}, show_at_tab=True, icon='monitor')
+}, icon='monitor')  # 合并进「设置」菜单(可被搜索栏定位), 不再单独占一个 tab; 键名不变, 配置自动沿用
 
 config = {
     'debug': False,  # Optional, default: False
@@ -518,6 +518,8 @@ config = {
         ["src.gui.CharacterCodeTab", "CharacterCodeTab"],
         # 自动打本配队：手动配队 + 规划 + 深塔执行层入口（矩阵/海墟执行层未接入）
         ["src.gui.EndgamePlanTab", "EndgamePlanTab"],
+        # 减特征设置：界面勾选框写 stealth_lite.json，重启生效（默认全关）
+        ["src.gui.StealthLiteTab", "StealthLiteTab"],
     ],
     # 手机投屏/远程串流三合一, 只保留一个 option(内部名仍为 MuMu 安卓 Config)
     'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option,

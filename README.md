@@ -15,12 +15,46 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 `device_dict` 覆写成唯一双机设备、关闭 browser/adb/windows —— 与本仓库的云鸣潮/MuMu/远控窗口
 天然互斥。做两套独立安装、各自独立目录，比强行合并更稳，也便于分别升级。
 
+## 减特征层开关（实验性，默认全关）
+
+参考 OKWW-GB / coco-ww-GB 的 stealthfw 原理做的低侵入减特征层，**不承诺防封**、不改游戏逻辑。
+
+**界面开关**：主界面「游戏」分组的 **「减特征设置」** 页，逐项勾选后点「保存设置」，
+**重启 ok-ww 生效**；页内还显示当前运行时状态与配置文件路径。四层各自独立、全部默认关闭。
+高级用户也可直接编辑 `%APPDATA%/ok-ww-custom/stealth_lite.json`（与界面勾选等价）：
+
+```json
+{
+  "enable": true,
+  "only_pc_exe": true,
+  "shadow_runtime": false,
+  "process_hook": false,
+  "artifacts": true,
+  "scrub_shell_history": false
+}
+```
+
+| 开关 | 默认 | 作用 |
+| --- | --- | --- |
+| `enable` | `false` | 总开关，false 时本模块完全不改动任何东西 |
+| `only_pc_exe` | `true` | 仅本地 PC 客户端 exe 生效；云游戏/手机投屏/远控窗口一律跳过 |
+| `shadow_runtime` | `false` | 影子运行时层：PEB 命令行/环境块清洗、模块摘链、线程名中性化（高侵入，失败自动降级） |
+| `process_hook` | `false` | 进程内 hook：syscall 直发 PostMessage/SendInput、输入抖动、BlockInput no-op、低权限进程探测、采集抖动 |
+| `artifacts` | `false` | 痕迹清理：日志脱敏、关遥测/GA4、关自动更新检查、禁自动快捷方式 |
+| `scrub_shell_history` | `false` | 删指向本安装的 Recent/UserAssist 条目（会改用户目录/注册表，需显式开启） |
+
+老版本只写 `{"enable": true}` 仍可用：自动按旧的"日志脱敏 + 关遥测 + 输入抖动"运行，
+**不会**自动开启影子运行时。底层 PEB/syscall 原语见 `src/stealth_lite_native.py`（AGPL 来源署名见文件头）。
+未经实机验证，不能代替服务端行为层面的风险判断。
+
 ## 更新日志
 
 完整逐版明细见 [`CHANGES.md`](CHANGES.md)，发布正文见 [Releases](https://github.com/Jn6661314/ok-ww-cloud-custom/releases)（中英双语）。
 
 | 版本 | 摘要 |
 | --- | --- |
+| [v1.9.3](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.9.3) | **深塔执行层垂直切片 + 减特征四层开关搬进 UI + 云游戏设置并入设置菜单并可搜索**：coco 深塔轴离线解包、仅本地 PC 启动、未实机验证；新增「减特征设置」页，四层默认关闭、不承诺防封；设置页新增搜索栏，顺带修框架 GUI 页签残留报错。定制层 901 + 框架 236 单测通过，未做实机验证 |
+| [v1.9.2](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.9.2) | **云游戏兼容模式 + 分辨率可配置、自动打本配队规划第一阶段、coco 工坊 31 队离线种子、引入 MacroKit/AxisWatch**：默认关闭的兼容模式修云端重复 ESC 与识别框偏移；配队页只规划不注册打本任务；工坊轴 21/21 可导入。定制层 861 + 框架 236 单测通过，未做实机验证 |
 | [v1.9.1](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.9.1) | **合入官方 v3.8.22/v3.8.23/v3.8.24（基线 v3.8.24）+ 工坊离线快照扩到 57 队/94 配置**：ok-script 3.0.23、GalGame 离开活动首页确认、副本刷芬莱克跳过首领传送、培养目标跳过已满足材料、YOLO 缺 onnxruntime 回退 OpenVINO；工坊补 12 个配置并统一 raw.githubusercontent.com 白名单 URL、保留最全署名。**手机投屏依旧未完成**，仅单元测试通过（748 + 236），未做实机验证 |
 | [v1.9.0](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.9.0) | **合入官方 v3.8.20/v3.8.21 + 默认关闭的低侵入减特征层**：ok-script 3.0.19、重锁敌等生效再看新帧、CD OCR 跨槽位修复；新增 `stealth_lite`（日志脱敏/关遥测/输入抖动/句柄权限收敛），需 `stealth_lite.json` 显式开启、默认仅本地 PC exe 生效，不承诺防封、不做内存/内核隐藏。**手机投屏依旧未完成**，仅单元测试通过（748 + 236），未做实机验证 |
 | [v1.8.39](https://github.com/Jn6661314/ok-ww-cloud-custom/releases/tag/v1.8.39) | **手机投屏在线刷新修复 + 战斗划屏/无音区点击修正**：旧会话残留的 `preferred=browser` 不再挡住投屏刷新，不用切云网页再切回；战斗禁方向输入、锁敌改 `y`、桌面端跳过中键，避免划屏退出；按钮/摇杆自动定位、远程串流热更新、无音区子分类按模板定位。**手机投屏依旧未完成**，仅单元测试通过（723 + 236），未做实机验证 |
@@ -75,8 +109,9 @@ Rust 业务内核 + Qt 界面，基线为 ok-ww-enhanced 与老版 ok-script）�
 - 进入游戏分级冷却，解决"要点两次开始游戏"；进入完成检测；邮箱奖励误判月卡的死循环修复
 - **云游戏兼容模式（默认关闭，按需开启）**：解决有人反馈的「OCR 正常但识别框偏移 → 一直重复按 ESC 卡死」。
   开启后一并按三件事：判不到大世界时不再自动按 ESC（交给错误恢复链重启浏览器）、返回键加刹车
-  （10 秒内最多 5 次）、放宽 16:9 分辨率校验。入口在左侧导航栏「游戏」分组的 **「云游戏」** 页，
-  勾选 `兼容模式Enable` 后**重启 ok-ww**。同一页的 `画面分辨率` 下拉可把云游戏窗口设为
+  （10 秒内最多 5 次）、放宽 16:9 分辨率校验。设置已合并进 **「设置」菜单 →「云鸣潮兼容」**，
+  也可在设置页搜索栏输入「云游戏」「兼容模式」「分辨率」直接定位，不再单独占一个页签。
+  勾选 `兼容模式Enable` 后**重启 ok-ww**。同组的 `画面分辨率` 下拉可把云游戏窗口设为
   `1600x900`（默认）/ `1920x1080`（Win11）/ `1280x720`，改完同样要重启
   （Win10 上 1080p+WebRTC 会闪退，勿选 1080p）
 - **拉海洛方块**：官方 v3.8.18 版本之上重新实现无尽模式（无尽页直启 / 加入进行中的对局 /

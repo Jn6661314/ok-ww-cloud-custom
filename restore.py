@@ -133,6 +133,10 @@ RELATIVE_FILES = [
     'ok/util/config.py',
     'ok/ui/qt/MainWindow.py',
     'ok/ui/qt/settings/config_section.py',
+    # 设置菜单搜索栏：按分区名/说明/键名过滤；云游戏设置并回本菜单后可被搜到
+    'ok/ui/qt/settings/settings_page.py',
+    # 全局事件过滤器在页签销毁时一并摘除, 避免残留 guard 打断后续控件操作
+    'ok/ui/qt/util/touch_scroll.py',
     # 编队下拉支持中文/英文 Contains 搜索
     'ok/ui/qt/tasks/config_editors.py',
     # 截图一律不落盘：保留实时预览/画框，但不往 screenshots/ 写文件
@@ -149,9 +153,11 @@ RELATIVE_FILES = [
     # 启动时按「远控/串流窗口」配置切换（globals 里挂载）
     'src/stream_window.py',
     'src/globals.py',
-    # 低侵入「减特征」层(opt-in, 默认关闭): 日志脱敏/关遥测/输入抖动/句柄权限收敛。
-    # 只按本地 stealth_lite.json 开关启用, 不碰投屏窗口, 不做内存/内核隐藏。
+    # 低侵入「减特征」层(四层独立开关, 全部默认关闭): 影子运行时/进程内hook/
+    # 痕迹清理/仅PC端。只按本地 stealth_lite.json 开关启用, 不碰投屏窗口。
+    # stealth_lite_native 是 PEB/syscall 底层原语(AGPL 署名), 默认不调用。
     'src/stealth_lite.py',
+    'src/stealth_lite_native.py',
     # 手机投屏(NectarLink)：用真机投屏代替 MuMu 模拟器（下载入口 + 窗口识别）
     'src/phone_mirror.py',
     # 手机投屏配置迁移：两个旧菜单(手机投屏(NectarLink) / 手机投屏(内置引擎))
@@ -238,6 +244,8 @@ RELATIVE_FILES = [
     'src/endgame/settings.py',
     'src/endgame/wastes_tokens.py',
     'src/gui/EndgamePlanTab.py',
+    # 减特征设置页：界面勾选框（四层开关默认全关，改完重启生效）
+    'src/gui/StealthLiteTab.py',
     'src/char/CustomCharLoader.py',
     'src/char/CharFactory.py',
     # 自动打本执行层（深塔垂直切片）：coco-ww v2.0.0 AGPL-3.0, 同步自 MaaWuwa-WSL2 v0.2.0。
