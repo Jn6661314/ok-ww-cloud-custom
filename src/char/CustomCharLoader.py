@@ -21,6 +21,10 @@ TEAM_CODE_MODE_IMPORT = "import"
 TEAM_CODE_MODE_BUILTIN = "builtin"
 TEAM_CODE_STATE_NONE = "none"
 TEAM_IMPORT_SUFFIX = ".import.py"
+# 来源: wk321425/coco-ww v2.0.0 (AGPL-3.0), 移植修改 2026-12-12。
+# 打本任务的队伍代码覆盖值: 这一队这次用内置代码, 忽略队伍目录里的自定义代码。
+# 与已有 TEAM_CODE_MODE_BUILTIN 同值, 单独命名只为兼容 coco 执行层的 import。
+TEAM_CODE_OVERRIDE_BUILTIN = "builtin"
 
 CHARACTER_DISPLAY_NAMES = {
     "Douling": "Buling",
@@ -452,32 +456,50 @@ def clear_team_char_cache(team=None, char_cls_or_name=None):
     clear_builtin_code_cache()
 
 
-def load_team_char_class(char_cls, team):
+def load_team_char_class(char_cls, team, folder=None):
+    """加载这队里 char_cls 的角色轴类。
+
+    folder 是打本任务的临时代码覆盖(平时不传, 行为与改造前完全一致):
+      * TEAM_CODE_OVERRIDE_BUILTIN -> 这次强制用内置代码;
+      * 一个目录 -> 从该目录加载(配队规划选中的工坊轴存档), 不改生效队伍目录。
+    来源: wk321425/coco-ww v2.0.0 (AGPL-3.0) 的覆盖机制, 移植修改 2026-12-12。
+    """
     class_names = normalize_team(team)
     if char_cls.__name__ not in class_names:
         return char_cls
-    path = get_custom_team_folder(class_names) / f"{char_cls.__name__}.py"
+    if folder == TEAM_CODE_OVERRIDE_BUILTIN:
+        return char_cls
+    base = Path(folder) if folder else get_custom_team_folder(class_names)
+    path = base / f"{char_cls.__name__}.py"
     if not path.exists():
         return char_cls
     try:
         if path.read_text(encoding="utf-8") == read_builtin_char_code(char_cls):
             return char_cls
-        return _load_team_char_class_from_file(char_cls, class_names, path)
+        return _load_team_char_class_from_file(char_cls, class_names, path, from_override=bool(folder))
     except Exception as e:
         logger.error(f"load team character class failed for {char_cls.__name__}: {e}")
         clear_team_char_cache(class_names, char_cls)
         return char_cls
 
 
-def _load_team_char_class_from_file(char_cls, team, path):
+def _load_team_char_class_from_file(char_cls, team, path, from_override=False):
     team_key = get_team_key(team)
     cache_key = (team_key, char_cls.__name__)
+    module_name = f"ok_ww_team_{team_key}_{char_cls.__name__}"
+    if from_override:
+        # 打本覆盖的目录单独缓存、模块名带目录摘要, 不与生效那份撞;
+        # 前缀仍以 ok_ww_team_<队伍>_ 开头, 换类时认得出是同一支队。
+        import hashlib
+        folder = str(Path(path).parent.resolve())
+        cache_key = (team_key, char_cls.__name__, folder)
+        module_name += "_" + hashlib.md5(folder.encode("utf-8")).hexdigest()[:8]
     stat = path.stat()
     cached = _team_class_cache.get(cache_key)
     if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
         return cached[2]
     custom_cls = _load_class_from_file(
-        char_cls, path, f"ok_ww_team_{team_key}_{char_cls.__name__}_{stat.st_mtime_ns}"
+        char_cls, path, f"{module_name}_{stat.st_mtime_ns}"
     )
     _team_class_cache[cache_key] = (stat.st_mtime_ns, stat.st_size, custom_cls)
     return custom_cls

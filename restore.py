@@ -240,6 +240,13 @@ RELATIVE_FILES = [
     'src/gui/EndgamePlanTab.py',
     'src/char/CustomCharLoader.py',
     'src/char/CharFactory.py',
+    # 自动打本执行层（深塔垂直切片）：coco-ww v2.0.0 AGPL-3.0, 同步自 MaaWuwa-WSL2 v0.2.0。
+    # 融入现有底座而非覆盖: TeamChangedException/代码覆盖表已并入 BaseCombatTask/CharFactory,
+    # 无 MaaFramework/WSL 依赖; 只从随包 coco 工坊种子离线解轴, 不联网。默认不进每日任务链。
+    'src/endgame/team_code.py',
+    'src/endgame/tower_run.py',
+    'src/endgame/formation.py',
+    'src/task/TowerTask.py',
 ]
 
 

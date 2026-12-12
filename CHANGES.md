@@ -9,6 +9,21 @@
 
 ---
 
+## 2026-12-12
+
+- 工作区新增（**尚未发布版本/成品包**）：**自动打本执行层 · 逆境深塔垂直切片**（方案②，融入现有底座）。
+  把 coco-ww v2.0.0 / MaaWuwa-WSL2 v0.2.0（AGPL-3.0）的深塔执行层（`tower_run.py`/`formation.py`/
+  `team_code.py`/`TowerTask.py`）融入我们 v3.8.24 底座，**不含 MaaFramework/WSL**。
+  底座只做最小增量：`TeamChangedException`（继承 `BaseException`）、`TEAM_CODE_OVERRIDE_BUILTIN`、
+  `load_team_char_class(folder=...)` 与 `apply_team_char_classes` 的临时覆盖表读取 —— 平时无覆盖时行为完全不变。
+  工坊轴改为**从随包 coco 种子离线解包**到 `configs/endgame_team_variants/`，不联网、不需要 TeamVariants/Workshop。
+  「自动打本配队」页新增「开始打深塔」按钮与「只编队不开打」选项；任务 `visible=False`，只从该页启动，
+  不进每日任务链，并在云游戏/手机投屏下拒绝启动（仅支持本地 PC、16:9 ≥1280×720）。
+  ⚠️ **只做了静态与单元验证（符号链/导入/解包/覆盖表，8 项新单测），未做实机验证**，
+  不能保证实战打通深塔；矩阵/海墟执行层尚未接入。AGPL 署名见 README 致谢表与各文件头。
+
+---
+
 ## 2026-12-10
 
 - v1.9.2：**云游戏兼容模式 + 分辨率可配置、自动打本配队规划第一阶段、coco 工坊 31 队离线种子、引入 MacroKit/AxisWatch**。以上四项的详细说明见 `releases/v1.9.2.md` 与下方各条。定制层 861 + 框架 236 全绿，未做实机验证、未注册打本任务。

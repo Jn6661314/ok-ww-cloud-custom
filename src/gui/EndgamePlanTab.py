@@ -1,8 +1,9 @@
-"""自动打本 · 配队规划页（第一阶段：手动配队 + 规划验证，不启动任何打本任务）。
+"""自动打本 · 配队规划页。
 
 角色池、命座、每个位置用谁都存在 configs/endgame_roster.json 与 configs/EndgameTab.json，
-与 coco 的存盘格式一致，后续接执行层时不用迁移。候选轴来自内置标准队、随包的
-coco 工坊离线种子与手动指定队；本页不联网、不会改任何现有战斗逻辑。
+与 coco 的存盘格式一致。候选轴来自内置标准队、随包的 coco 工坊离线种子与手动指定队。
+第一阶段只规划；现接入深塔执行层（从「开始打深塔」按钮启动，默认不进每日任务链）。
+工坊轴从随包种子离线解包，不联网；矩阵/海墟执行层尚未接入。
 """
 # 来源: wk321425/coco-ww v2.0.0 (AGPL-3.0); 移植修改: ok-ww-cloud-custom, 2026-12-10
 import json
@@ -74,7 +75,7 @@ class EndgamePlanTab(CustomTab):
         header.addWidget(self.save_button)
         header.addWidget(self.calculate_button)
         self.addLayout(header)
-        self.add_widget(QLabel('第一阶段只做配队验证，不会启动深塔/矩阵/海墟任务，也不会改战斗逻辑。'))
+        self.add_widget(QLabel('先在上方勾角色、算配队并保存，再从下方启动深塔。矩阵/海墟执行层尚未接入。'))
 
         self.roster_table = QTableWidget(0, 3)
         self.roster_table.setHorizontalHeaderLabels(['角色', '使用', '共鸣链'])
@@ -115,11 +116,25 @@ class EndgamePlanTab(CustomTab):
         self.result.setPlaceholderText('点「计算配队」查看三个玩法的配队结果。')
         self.add_card('配队结果', self.result)
 
+        # 深塔执行层入口（来源 coco-ww v2.0.0 AGPL-3.0 / MaaWuwa-WSL2 v0.2.0）
+        run_layout = QHBoxLayout()
+        self.tower_rehearsal = QCheckBox('只编队不开打（先验证每层编得对不对）')
+        self.tower_button = Button('开始打深塔', icon='play', variant='primary')
+        run_layout.addWidget(self.tower_rehearsal)
+        run_layout.addStretch(1)
+        run_layout.addWidget(self.tower_button)
+        self.add_card('打本 · 逆境深塔', run_layout)
+        self.add_widget(QLabel(
+            '深塔会真的进游戏逐层编队、开打、结算，打一层扣一次疲劳。首次建议勾「只编队不开打」。'
+            '执行层只支持本地 PC 客户端（需 16:9、≥1280×720），云游戏/手机投屏请勿启动。'
+        ))
+
         self.reload_button.clicked.connect(self.reload_all)
         self.save_button.clicked.connect(self.save_all)
         self.calculate_button.clicked.connect(self.calculate)
         self.add_team_button.clicked.connect(self.set_manual_team)
         self.clear_team_button.clicked.connect(self.clear_manual_team)
+        self.tower_button.clicked.connect(self.start_tower)
         self.slot_combo.currentTextChanged.connect(self.show_slot_team)
         self.reload_all()
 
@@ -269,3 +284,43 @@ class EndgamePlanTab(CustomTab):
                 lines.append(f'  - {row.slot}：{text}（{detail}）')
             lines.append('')
         self.result.setPlainText('\n'.join(lines))
+
+    # ---------- 打本执行层（深塔） ----------
+    def start_tower(self):
+        """从 executor 取 TowerTask 实例启动。配队数据由任务自己读磁盘。
+
+        执行层本身会检查设备(仅本地 PC), 云游戏/投屏下不启动, 避免把任务挂到错的设备上。
+        """
+        from ok import og
+        from ok.ui.qt.kit.feedback import show_toast
+        try:
+            from src.task.TowerTask import TowerTask
+            executor = self.executor or getattr(og, 'executor', None)
+            if executor is None:
+                raise RuntimeError('任务执行器还没准备好，请重启 ok-ww 再试')
+            task = executor.get_task_by_class(TowerTask)
+            if task is None:
+                raise RuntimeError('自动深塔任务未注册，请重启 ok-ww 再试')
+            # 云游戏/手机投屏下直接拒绝，避免在错误设备上按相对坐标点出事故。
+            device_manager = getattr(og, 'device_manager', None)
+            if device_manager is not None:
+                for flag in ('stream_window_mode', 'phone_mirror_mode', 'phone_mirror_engine_mode'):
+                    if getattr(device_manager, flag, False):
+                        raise RuntimeError('深塔执行层只支持本地 PC 客户端，请先切回 PC 设备')
+                try:
+                    preferred = device_manager.get_preferred_device() or {}
+                    if str(preferred.get('device', '')).lower() == 'browser':
+                        raise RuntimeError('深塔执行层不支持云游戏，请切到本地 PC 客户端')
+                except AttributeError:
+                    pass
+            task.config[TowerTask.CONFIG_REHEARSAL] = self.tower_rehearsal.isChecked()
+            # 先保存，确保任务读到的是刚算出来的配队。
+            self.save_all()
+            from ok.ui.qt.tasks.tasks_page import start_task, stop_task, task_active
+            if task_active(task):
+                stop_task(task)
+            else:
+                start_task(task, self)
+        except Exception as error:  # noqa: BLE001 界面层显示确切错误，不吞
+            logger.error(f'自动深塔启动失败: {error}', exc_info=True)
+            show_toast(self.window(), str(error), title='深塔启动失败', tone='danger')

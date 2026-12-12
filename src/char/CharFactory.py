@@ -58,7 +58,7 @@ from src.char.Youhu import Youhu
 from src.char.Yuanwu import Yuanwu
 from src.char.Zani import Zani
 from src.char.Zhezhi import Zhezhi
-from src.char.CustomCharLoader import load_team_char_class, normalize_team
+from src.char.CustomCharLoader import get_team_key, load_team_char_class, normalize_team
 
 _char_dict_raw = {
     Labels.char_aalto: {'cls': Aalto, 'char_type': CharType.SUB_DPS,
@@ -365,10 +365,16 @@ def apply_team_char_classes(task, chars):
         _warn_workshop_skip(task, '编队无法组成有效队伍')
         return chars
 
+    # 打本任务的临时代码覆盖(来源: coco-ww v2.0.0 AGPL-3.0, 移植修改 2026-12-12)。
+    # 平时 task 没有 team_code_overrides, folder 为 None -> 行为与改造前完全一致。
+    overrides = getattr(task, 'team_code_overrides', None) or {}
+    team_key = get_team_key(team)
+    folder = overrides.get(team_key)
+
     new_cache = {}
     for index, (char, (canonical_name, builtin_cls)) in enumerate(zip(chars, identities)):
         info = infos[index]
-        desired_cls = load_team_char_class(builtin_cls, team)
+        desired_cls = load_team_char_class(builtin_cls, team, folder)
         if info is not None and type(char) is desired_cls:
             new_cache[index] = (canonical_name, builtin_cls)
             continue

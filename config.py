@@ -516,7 +516,7 @@ config = {
     # 自定义轴（队伍代码/队伍工坊）：ok-ww 历史版本自带，现以自定义页签形式保留。
     'custom_tabs': [
         ["src.gui.CharacterCodeTab", "CharacterCodeTab"],
-        # 自动打本配队（第一阶段：手动配队 + 规划验证，不注册打本任务、不改战斗逻辑）
+        # 自动打本配队：手动配队 + 规划 + 深塔执行层入口（矩阵/海墟执行层未接入）
         ["src.gui.EndgamePlanTab", "EndgamePlanTab"],
     ],
     # 手机投屏/远程串流三合一, 只保留一个 option(内部名仍为 MuMu 安卓 Config)
@@ -659,6 +659,9 @@ config = {
         ["src.task.EnhanceEchoTask", "EnhanceEchoTask"],
         ["src.task.ChangeEchoTask", "ChangeEchoTask"],
         ["src.task.GardenTask", "GardenTask"],
+        # 自动打本执行层（深塔垂直切片）：visible=False, 不在任务页列出,
+        # 只从「自动打本配队」页的「开始打深塔」按钮启动; 不进每日任务链。
+        ["src.task.TowerTask", "TowerTask"],
         # ["src.task.DiagnosisTask", "DiagnosisTask"],
     ], 'trigger_tasks': [
         ["src.task.AutoCombatTask", "AutoCombatTask"],

@@ -61,6 +61,16 @@ class CharRevivedException(CharDeadException):
     pass
 
 
+# 来源: wk321425/coco-ww v2.0.0 (AGPL-3.0), 移植修改 2026-12-12。
+# 打本过程中检测到队伍成员被换掉(海墟上下半过图)时抛出, 中断当前轴。
+# 继承 BaseException 而不是 Exception: 队伍轴的 `except Exception` 不能吞掉它,
+# 同时 BaseChar.perform 的 `except BaseException` 仍能松键。日常/云游戏/投屏不用,
+# 只有显式开启换队检测的打本任务才会触发, 不影响现有战斗流程。
+class TeamChangedException(BaseException):
+    """战斗过程中队伍成员已更换, 需中断当前执行上下文。"""
+    pass
+
+
 mismatched_names = {
     "Douling": "Buling",
     "Xigelika": "Sigrika",
